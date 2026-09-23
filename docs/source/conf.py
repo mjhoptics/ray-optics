@@ -12,17 +12,15 @@
 #
 import os
 import sys
-import inspect
-sys.path.insert(0, os.path.abspath('.'))
+from pathlib import Path
 
-__location__ = os.path.join(os.getcwd(), os.path.dirname(
-    inspect.getfile(inspect.currentframe())))
+#sys.path.insert(0, os.path.abspath('.'))
 
-# If extensions (or modules to document with autodoc) are in another directory,
-# add these directories to sys.path here. If the directory is relative to the
-# documentation root, use os.path.abspath to make it absolute, like shown here.
-# add 'ray-optics/src' to path
-sys.path.insert(0, os.path.join(__location__, '../../src'))
+# -- Path setup --------------------------------------------------------------
+
+__location__ = Path(__file__).parent
+
+sys.path.insert(0, (__location__ / "../src").as_posix())
 
 # -- Project information -----------------------------------------------------
 
@@ -89,7 +87,7 @@ rst_prolog = """
 .. |ybar| replace:: :math:`y-\overline{y}`
 .. |nubar| replace:: :math:`\omega-\overline{\omega}`
 .. |minimum_python_version| replace:: 3.12
-.. |minimum_numpy_version| replace:: 2.5.1
+.. |minimum_numpy_version| replace:: 2.5.3
 .. |Series| replace:: :class:`pandas.Series`
 .. |DataFrame| replace:: :class:`pandas.DataFrame`
 """
