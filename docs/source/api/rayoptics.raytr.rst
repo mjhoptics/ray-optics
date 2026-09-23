@@ -14,6 +14,7 @@ Submodules
 
    rayoptics.raytr.analyses
    rayoptics.raytr.opticalspec
+   rayoptics.raytr.rayiter
    rayoptics.raytr.raytrace
    rayoptics.raytr.sampler
    rayoptics.raytr.trace
