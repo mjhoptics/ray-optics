@@ -133,7 +133,7 @@ def find_real_enp_rev1(opm, stop_idx, fld, wvl, check_direction=True):
 
     # If there is aim_info, try it and return if good.
     if fld.aim_info is not None:
-        z_enp = fld.aim_info
+        z_enp = fld.aim_info.z_enp
         final_coord, rr = enp_z_coordinate(z_enp, *args)
         tol = 1.48e-08
         if abs(final_coord[1])<tol:
@@ -467,7 +467,7 @@ def find_real_enp_orig(opm, stop_idx, fld, wvl):
     
     # If there is aim_info, try it and return if good.
     if fld.aim_info is not None:
-        z_enp = fld.aim_info
+        z_enp = fld.aim_info.z_enp
         args = sm, stop_idx, dir0, fod.obj_dist, wvl
         final_coord, rr = enp_z_coordinate(z_enp, *args)
         tol = 1.48e-08

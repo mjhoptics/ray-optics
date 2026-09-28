@@ -22,6 +22,7 @@ from . import RayPkg, RaySeg, RayResult
 from .waveabr import (wave_abr_full_calc, calculate_reference_sphere, 
                       transfer_to_exit_pupil)
 from .wideangle import find_real_enp, enp_z_coordinate
+from rayoptics.raytr import rayiter
 from rayoptics.optical import model_constants as mc
 from .traceerror import TraceError, TraceMissedSurfaceError, TraceTIRError
 from rayoptics.util.misc_math import normalize
@@ -625,6 +626,46 @@ def setup_pupil_coords(opt_model, fld, wvl, foc,
 
 
 def aim_chief_ray(opt_model, fld, wvl=None):
+    """ aim chief ray at center of stop surface and save results on **fld** """
+    seq_model = opt_model['seq_model']
+    osp = opt_model['optical_spec']
+    if wvl is None:
+        wvl = seq_model.central_wavelength()
+    stop_idx = seq_model.stop_surface
+
+    pt0, d0 = osp.obj_coords(fld)
+    fod = opt_model['analysis_results']['parax_data'].fod
+    not_wa = not osp['fov'].is_wide_angle
+
+    t_targ = rayiter.AimInfo(np.array([0., 0., fod.enp_dist]))
+
+    if osp['fov'].is_wide_angle:
+        t_targ.xyz_selector = 2
+        del_t = -fod.enp_dist/16
+        eval_pkg = (rayiter.enp_z_coordinate, 
+                    (seq_model, stop_idx, d0, fod.obj_dist, wvl), 
+                    (t_targ, del_t)
+                    )
+    else:
+        not_wa = not osp['fov'].is_wide_angle
+
+        if fld.y == 0 and not fld.x == 0:
+            t_targ.xyz_selector = 0
+
+        del_t = 0.125 * d0[1]/d0[2]
+        obj2enp_dist = fod.obj_dist + fod.enp_dist
+        eval_pkg = (rayiter.surface_coordinate_1d, 
+                    (seq_model, stop_idx, t_targ.xyz_selector, pt0, obj2enp_dist, wvl, not_wa), 
+                    (t_targ, del_t)
+                    )
+
+    aim_info, rr = rayiter.find_real_enp(opt_model, stop_idx, fld, wvl, 
+                                         eval_pkg, check_direction=True)
+
+    return aim_info
+
+
+def aim_chief_ray_orig(opt_model, fld, wvl=None):
     """ aim chief ray at center of stop surface and save results on **fld** """
     seq_model = opt_model['seq_model']
     osp = opt_model['optical_spec']

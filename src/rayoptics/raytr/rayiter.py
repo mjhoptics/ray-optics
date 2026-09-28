@@ -9,8 +9,9 @@
 """
 import warnings
 import logging
+from dataclasses import dataclass
 
-from rayoptics.coord_geometry_types import Vec2d, Vec3d, Dir3d
+from rayoptics.coord_geometry_types import V2d, Vec2d, Vec3d, Dir3d
 
 from math import sqrt, copysign, atan2
 import numpy as np
@@ -29,6 +30,48 @@ logger = logging.getLogger(__name__)
 
 # label for coordinate chooser
 xy_str = 'xy'
+
+
+class AimInfo:
+    """ Chief ray target point wrt surface 1 
+    
+    This class supports a common underlying storage of the chief ray target point. Different views of the 3d coodinate vector are provided as needed for the tangent plane definition or wide angle z_enp definition.
+
+    The correct definition of "zero" for the chief ray target point is at the paraxial entrance pupil location.
+
+    AimInfo(np.array([0., 0., fod.enp_dist])) should be used to initialize both tangent plane and wide angle systems.
+
+    Attributes:
+        aim_info (Vec3d): The 3D coordinate vector for the chief ray target point.
+        xyz_selector (int): The index for selecting the appropriate coordinate view.
+    """
+    def __init__(self, aim_info: Vec3d, xyz_selector: int=1):
+        self.aim_info: Vec3d = aim_info
+        self.xyz_selector: int = xyz_selector
+
+    @property
+    def aim_pt(self) -> Vec2d:
+        return self.aim_info[:2]
+
+    @aim_pt.setter
+    def aim_pt(self, value: V2d):
+        self.aim_info[:2] = np.array(value)
+
+    @property
+    def z_enp(self) -> float:
+        return self.aim_info[2]
+
+    @z_enp.setter
+    def z_enp(self, value: float):
+        self.aim_info[2] = value
+
+    @property
+    def t_prm(self) -> float:
+        return self.aim_info[self.xyz_selector]
+
+    @t_prm.setter
+    def t_prm(self, value: float):
+        self.aim_info[self.xyz_selector] = value
 
 
 def iterate_ray(opt_model, ifcx, xy_target, fld, wvl, **kwargs):
@@ -446,37 +489,16 @@ def iterate_pupil_ray(opt_model, indx, xy, start_r0, r_target,
 
     return start_coords
 
+    """
+    opt_model, ifcx, xy, fld, wvl, r_target = args
 
-def y_stop_coordinate(y1, *args):
-    seq_model, ifcx, pt0, obj2enp_dist, wvl, y_target, not_wa = args
-    pt1 = np.array([0., y1, obj2enp_dist])
-    dir0 = normalize(pt1 - pt0)
-    # handle case where entrance pupil is behind the object (issue #120)
-    if not_wa and dir0[2] * seq_model.z_dir[0] < 0:
-        dir0 = -dir0
-
-    try:
-        ray_pkg = RayPkg(*rt.trace(seq_model, pt0, dir0, wvl))
-
-    except terr.TraceError as ray_error:
-        logger.debug(f'ray_error: "{type(ray_error).__name__}", '
-                    f'{ray_error.surf=}')
-        ray_pkg = RayPkg(*ray_error.ray_pkg)
-        rr = RayResult(ray_pkg, ray_error)
-        final_coord = np.array([0., 0., 0.])
-        if ray_error.surf < ifcx:
-            raise ray_error
-
-    else:
-        rr = RayResult(ray_pkg, None)
-        final_coord = ray_pkg.ray[ifcx][mc.p]
-
-    y_ray = final_coord[1]
-    return y_ray - y_target
-
+    seq_model, ifcx, dir0, obj_dist, wvl = args
+    seq_model, ifcx, pt0, obj2enp_dist, wvl, not_wa = args
+    seq_model, ifcx, pt0, dist, wvl, target, not_wa = args
+    """
 
 def r_pupil_coordinate(xy_coord, *args):
-    opt_model, indx, xy, fld, wvl, r_target = args
+    opt_model, ifcx, xy, fld, wvl, r_target = args
 
     rel_p1: Vec2d = np.array([0., 0.])
     rel_p1[xy] = xy_coord
@@ -487,20 +509,20 @@ def r_pupil_coordinate(xy_coord, *args):
     except terr.TraceError as ray_error:
         ray_pkg = ray_error.ray_pkg
         if isinstance(ray_error, terr.TraceMissedSurfaceError):
-            # no surface intersection, so no ray data at indx
-            if ray_error.surf <= indx:
+            # no surface intersection, so no ray data at ifcx
+            if ray_error.surf <= ifcx:
                 ray_error.rel_p1 = rel_p1
                 raise ray_error
         else:
-            if ray_error.surf < indx:
+            if ray_error.surf < ifcx:
                 ray_error.rel_p1 = rel_p1
                 raise ray_error
     else:
         rr = RayResult(ray_pkg, None)
-        final_coord = ray_pkg.ray[stop_idx][mc.p]
+        final_coord = ray_pkg.ray[ifcx][mc.p]
 
         # compute the radial distance to the intersection point
-        p = ray_pkg[mc.ray][indx][mc.p]
+        p = ray_pkg[mc.ray][ifcx][mc.p]
         r_ray = copysign(sqrt(p[0]**2 + p[1]**2), r_target)
         delta = r_ray - r_target
         logger.debug(f"  {xy_coord=:8.5f}   {r_ray=:8.5f}    "
@@ -516,14 +538,14 @@ def enp_z_coordinate(z_enp, *args):
         z_enp:      The z distance from the 1st interface of the 
                     entrance pupil for the field angle dir0
         seq_model:  The sequential model
-        stop_idx:   index of the aperture stop interface
+        ifcx:   index of the aperture stop interface
         dir0:       direction cosine vector in object space
         obj_dist:   object distance to first interface
         wvl:        wavelength of raytrace (nm)
 
     """
-    seq_model, stop_idx, dir0, obj_dist, wvl = args
-    obj2enp_dist = (obj_dist + z_enp)
+    seq_model, ifcx, dir0, obj_dist, wvl = args
+    obj2enp_dist = obj_dist + z_enp
     pt1 = np.array([0., 0., obj2enp_dist])
     rot_mat = rot_v1_into_v2(np.array([0., 0., 1.]), dir0)
     pt0 = np.matmul(rot_mat, -pt1) + pt1
@@ -543,13 +565,40 @@ def enp_z_coordinate(z_enp, *args):
 
     else:
         rr = RayResult(ray_pkg, None)
-        final_coord = ray_pkg.ray[stop_idx][mc.p]
+        final_coord = ray_pkg.ray[ifcx][mc.p]
 
     return final_coord, rr
 
 
-def surface_coordinate(coord, *args):
-    seq_model, ifcx, pt0, dist, wvl, target, not_wa = args
+def surface_coordinate_1d(y1, *args):
+    seq_model, ifcx, xy, pt0, obj2enp_dist, wvl, not_wa = args
+    # print(f"{y1=}   {obj2enp_dist=}")
+    pt1 = np.array([0., 0., obj2enp_dist])
+    pt1[xy] = y1
+    dir0 = normalize(pt1 - pt0)
+    # handle case where entrance pupil is behind the object (issue #120)
+    if not_wa and dir0[2] * seq_model.z_dir[0] < 0:
+        dir0 = -dir0
+
+    try:
+        ray_pkg = RayPkg(*rt.trace(seq_model, pt0, dir0, wvl))
+
+    except terr.TraceError as ray_error:
+        logger.debug(f'ray_error: "{type(ray_error).__name__}", '
+                    f'{ray_error.surf=}')
+        ray_pkg = RayPkg(*ray_error.ray_pkg)
+        rr = RayResult(ray_pkg, ray_error)
+        final_coord = np.array([0., 0., 0.])
+
+    else:
+        rr = RayResult(ray_pkg, None)
+        final_coord = ray_pkg.ray[ifcx][mc.p]
+
+    return final_coord, rr
+
+
+def surface_coordinate_2d(coord, *args):
+    seq_model, ifcx, pt0, dist, wvl, not_wa = args
     pt1 = np.array([coord[0], coord[1], dist])
     dir0 = normalize(pt1 - pt0)
     if not_wa and dir0[2] * seq_model.z_dir[0] < 0:
@@ -567,11 +616,10 @@ def surface_coordinate(coord, *args):
     else:
         rr = RayResult(ray_pkg, None)
         final_coord = ray_pkg.ray[ifcx][mc.p]
-    xy_ray = np.array([final_coord[0], final_coord[1]])
-    return xy_ray - target
+    return final_coord, rr
 
 
-def find_real_enp(opm, stop_idx, fld, wvl, check_direction=True):
+def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
     """ Locate the z center of the real pupil for `fld`, wrt 1st ifc
     
     This function implements a 2 step process to finding the chief ray 
@@ -581,20 +629,24 @@ def find_real_enp(opm, stop_idx, fld, wvl, check_direction=True):
     The first phase searches for the window of pupil locations by sampling the 
     z coordinate starting from the paraxial pupil location. The real pupil can move either inward or outward from the paraxial pupil location. As soon as 2 successful rays are traced, the search direction is updated if needed. The search continues until z_enp values are found giving rays that straddle the stop center. If no interval is found that contains the central ray, a finer sampled search is done to find the edges more accurately. If only a single successful trace is in hand, a second, more finely subdivided search is conducted around the successful point.
 
-    The outcome is a range, start_t -> end_t, an estimate of where the crossing point is (z_estimate), and a ray iteration (using :func:`~.raytr.wideangle.find_z_enp_on_interval`) to find the center of the stop surface.
+    The outcome is a range, start_t -> end_t, an estimate of where the crossing point is (t_estimate), and a ray iteration (using :func:`~.raytr.wideangle.find_z_enp_on_interval`) to find the center of the stop surface.
     """
-    def enp_z_coordinate_wrapper(z_enp, *args):
+    def eval_param(t_prm, *args):
         """ returns the function value or None, if fct failed to evalute. """
-        final_coord, rr = enp_z_coordinate(z_enp, *args)
+        final_coord, rr = fct(t_prm, *args)
         if rr.err is None:
             ht_at_stop = final_coord[mc.y]
+            logger.debug(f"  ray passed at t_prm={t_prm:10.5f},  "
+                         f"{ht_at_stop=:7.3f}")
             # print(f"  ray passed at z_enp={z_enp:10.5f}, {ht_at_stop=:7.3f}")
             return ht_at_stop
         else:
-            # print(f"  {type(rr.err).__name__} at surf {rr.err.surf} "
-            #       f"for {z_enp=:10.5f}")
+            logger.debug(f"  {type(rr.err).__name__} at surf {rr.err.surf} "
+                         f"for {t_prm=:10.5f}")
             return None
 
+    fct, args, (t_targ_0, del_t) = eval_pkg
+    
     sm = opm['seq_model']
     osp = opm['osp']
     fov = osp['fov']
@@ -607,28 +659,16 @@ def find_real_enp(opm, stop_idx, fld, wvl, check_direction=True):
     logger.info(f"{fov.key[0]}, {fov.key[1]} {fld.yv}:   "
                 f"obj dir sine={dir0[1]:8.4f}")
 
-    args = sm, stop_idx, dir0, fod.obj_dist, wvl
-
-    # If there is aim_info, try it and return if good.
-    if fld.aim_info is not None:
-        z_enp = fld.aim_info
-        final_coord, rr = enp_z_coordinate(z_enp, *args)
-        tol = 1.48e-08
-        if abs(final_coord[1])<tol:
-            return z_enp, rr
-
-    # filter on-axis chief ray. z_enp is the paraxial result.
-    z_enp_0 = fod.enp_dist
+    # filter on-axis chief ray. t_prm is the paraxial result.
     if dir0[2] == 1:  # axial chief ray
-        final_coord, rr = enp_z_coordinate(z_enp_0, *args)
-        logger.info(f"  axial chief {z_enp_0=:8.4f}  {rr.err is None}")
-        return z_enp_0, rr
+        final_coord, rr = fct(t_targ_0.t_prm, *args)
+        logger.info(f"  axial chief {t_targ_0.t_prm=:8.4f}  {rr.err is None}")
+        return t_targ_0, rr
 
     start_t = None
     prev_t = None
     end_t = None
-    del_t = -z_enp_0/16
-    t_prm = z_enp_0
+    t_prm = t_targ_0.t_prm
     keep_going = True
     direction = 'first'
     first_surf_misses = 0
@@ -638,7 +678,7 @@ def find_real_enp(opm, stop_idx, fld, wvl, check_direction=True):
     successes = 0
 
     while keep_going and trial < 64 and first_surf_misses < 2:
-        final_coord, rr = enp_z_coordinate(t_prm, *args)
+        final_coord, rr = fct(t_prm, *args)
         if rr.err is None:
             ht_at_stop = final_coord[mc.y]
             logger.debug(f"  ray passed at t_prm={t_prm:10.5f},  "
@@ -657,10 +697,10 @@ def find_real_enp(opm, stop_idx, fld, wvl, check_direction=True):
                 if abs(start_t[1]) < abs(end_t[1]):
                     if direction == 'first':
                         # first time through, reverse direction and start on 
-                        # the other side of z_enp_0.
+                        # the other side of t_prm_0.
                         logger.debug("  --> reverse search direction")
                         del_t = -del_t
-                        t_prm = z_enp_0
+                        t_prm = t_targ_0.t_prm
                         direction = 'reverse'
                         end_t, start_t = start_t, end_t
             
@@ -674,13 +714,13 @@ def find_real_enp(opm, stop_idx, fld, wvl, check_direction=True):
                     logger.debug(f"Num 1st surf misses {first_surf_misses}: "
                                  +msg1)
                     del_t = -del_t
-                    t_prm = z_enp_0
+                    t_prm = t_targ_0.t_prm
                     first_surf_misses += 1
             if start_t is not None:
                 if direction == 'first':
                     logger.debug("  --> reverse search direction")
                     del_t = -del_t
-                    t_prm = z_enp_0
+                    t_prm = t_targ_0.t_prm
                     direction = 'reverse'
                     end_t, start_t = start_t, end_t
                 else:
@@ -695,20 +735,20 @@ def find_real_enp(opm, stop_idx, fld, wvl, check_direction=True):
 
     if start_t is None or end_t is None:
         return None, rr
-    z_enp_a, ht_at_stop_a = start_t
-    z_enp_b, ht_at_stop_b = end_t
-    logger.debug(f"  start_t={z_enp_a:10.5f}  end_t={z_enp_b:10.5f}")
+    t_prm_a, ht_at_stop_a = start_t
+    t_prm_b, ht_at_stop_b = end_t
+    logger.debug(f"  start_t={t_prm_a:10.5f}  end_t={t_prm_b:10.5f}")
 
     # If start and end are equal, then only one ray was successful.
     # Sample t_prm evenly 1 del_t to either side.
-    if z_enp_a == z_enp_b:
-        start_new = z_enp_a - del_t
-        end_new = z_enp_b + del_t
+    if t_prm_a == t_prm_b:
+        start_new = t_prm_a - del_t
+        end_new = t_prm_b + del_t
         start_t = None
         end_t = None
         for t_prm in np.linspace(start_new, end_new, num=8):
-            args = sm, stop_idx, dir0, fod.obj_dist, wvl
-            final_coord, rr = enp_z_coordinate(t_prm, *args)
+            # args = sm, stop_idx, dir0, fod.obj_dist, wvl
+            final_coord, rr = fct(t_prm, *args)
             if rr.err is None:
                 ht_at_stop = final_coord[mc.y]
                 if start_t is None:
@@ -724,78 +764,80 @@ def find_real_enp(opm, stop_idx, fld, wvl, check_direction=True):
     elif ht_at_stop_a * ht_at_stop_b < 0:
         # yes, there was a crossing somewhere in the interval
         # set the bracket using start_t
-        a, b = z_enp_a, z_enp_b
+        a, b = t_prm_a, t_prm_b
         if prev_t is not None:  
             # if there's a previous sample, see if the crossing can be 
             # more tightly bracketed.
-            z_enp_c, ht_at_stop_c = prev_t
+            t_prm_c, ht_at_stop_c = prev_t
             if ht_at_stop_c * ht_at_stop_b < 0:
                 # set the smallest bracket using prev_t
                 pt_a = prev_t
                 start_t = prev_t
-                a, b = z_enp_c, z_enp_b
+                a, b = t_prm_c, t_prm_b
 
     else:  # we haven't found a zero crossing yet
         # refine the interval by finding the effective "edge" of the beam
-        z_enp_edge_b, ht_at_stop_edg_b = find_edge(enp_z_coordinate_wrapper, 
-                                                   z_enp_b, 
-                                                   z_enp_b+del_t, *args, 
+        t_prm_edge_b, ht_at_stop_edg_b = find_edge(eval_param, 
+                                                   t_prm_b, 
+                                                   t_prm_b+del_t, *args, 
                                                    max_iter=6)
-        logger.debug(f"  edge_b found at at t_prm={z_enp_edge_b:10.5f},  "
+        logger.debug(f"  edge_b found at at t_prm={t_prm_edge_b:10.5f},  "
                      f"{ht_at_stop_edg_b=:7.3f}")
         if ht_at_stop_edg_b * ht_at_stop_b < 0:
             # found an interval containing a crossover point
-            start_t = z_enp_b, ht_at_stop_b
-            end_t = z_enp_edge_b, ht_at_stop_edg_b
-            a, b = z_enp_b, z_enp_edge_b
+            start_t = t_prm_b, ht_at_stop_b
+            end_t = t_prm_edge_b, ht_at_stop_edg_b
+            a, b = t_prm_b, t_prm_edge_b
         else:
             # find the other effective "edge" of the beam
-            z_enp_edge_a, ht_at_stop_edg_a = find_edge(
-                enp_z_coordinate_wrapper, z_enp_a, z_enp_a-del_t, 
+            t_prm_edge_a, ht_at_stop_edg_a = find_edge(
+                eval_param, t_prm_a, t_prm_a-del_t, 
                 *args, max_iter=6)
-            logger.debug(f"  edge_a found at at t_prm={z_enp_edge_a:10.5f},  "
+            logger.debug(f"  edge_a found at at t_prm={t_prm_edge_a:10.5f},  "
                          f"{ht_at_stop_edg_a=:7.3f}")
             if ht_at_stop_edg_a * ht_at_stop_a < 0:
                 # found an interval containing a crossover point
-                start_t = z_enp_a, ht_at_stop_a
-                end_t = z_enp_edge_a, ht_at_stop_edg_a
-                a, b = z_enp_a, z_enp_edge_a
+                start_t = t_prm_a, ht_at_stop_a
+                end_t = t_prm_edge_a, ht_at_stop_edg_a
+                a, b = t_prm_a, t_prm_edge_a
             else:
                 # there is no ray that passes thru the center of the stop 
                 # surface.
                 logger.warning(f"chief ray trace failed at field {fld.yv:3.1f}")
-                z_enp_cntr = z_enp_edge_a + (z_enp_edge_b - z_enp_edge_a)/2
-                final_coord, rr = enp_z_coordinate(z_enp_cntr, *args)
+                t_prm_cntr = t_prm_edge_a + (t_prm_edge_b - t_prm_edge_a)/2
+                final_coord, rr = fct(t_prm_cntr, *args)
                 ht_at_stop = final_coord[mc.y]
-                logger.debug(f"  fld: {fld.yv:3.1f}:   {z_enp_edge_a=:8.4f}  "
-                    f"{z_enp_edge_b=:8.4f}  {z_enp_cntr=:8.4f}  "
+                logger.debug(f"  fld: {fld.yv:3.1f}:   {t_prm_edge_a=:8.4f}  "
+                    f"{t_prm_edge_b=:8.4f}  {t_prm_cntr=:8.4f}  "
                     f"{ht_at_stop=:10.2e}")
-                return z_enp_b, rr
+                return t_prm_b, rr
 
     # compute the straightline crossing pt given the interval
     if is_fuzzy_zero(end_t[1] - start_t[1]):
-        z_estimate = start_t[0]
+        t_estimate = start_t[0]
     else:
-        z_estimate = start_t[0] - ((end_t[0] - start_t[0])/
+        t_estimate = start_t[0] - ((end_t[0] - start_t[0])/
                                    (end_t[1] - start_t[1]))*start_t[1]
 
     logger.debug(f"  trials: {trial},   {successes=}")
-    logger.debug(f"  t_prm: start_t={a:10.5f} z_estimate={z_estimate:10.5f}  "
+    logger.debug(f"  t_prm: start_t={a:10.5f} t_estimate={t_estimate:10.5f}  "
                  f"end_t={b:10.5f}")
     logger.debug(f"  ht_at_stop: start_t={start_t[1]:10.5f} "
                  f"end_t={end_t[1]:10.5f}")
 
     try:
-        start_coords, rr, results = find_z_enp_on_interval(opm, stop_idx, a, b, 
-                                                       z_estimate, fld, wvl)
+        fct_plus_args = fct, args
+        t_prm, rr, results = find_t_prm_on_interval(opm, stop_idx, a, b, 
+                                                    t_estimate, fld, wvl,
+                                                    fct_plus_args)
     except (IndexError, ValueError):
         return None, rr
-    t_prm = start_coords[2]
 
     final_coord = rr.pkg.ray[stop_idx][mc.p]
     ht_at_stop = final_coord[mc.y]
+    t_targ_0.t_prm = t_prm
     logger.info(f"fld: {fld.yv:3.1f}:   {t_prm=:8.4f}  {ht_at_stop=:10.2e}")
-    return t_prm, rr
+    return t_targ_0, rr
 
 
 def find_edge(f, a, b, *args, max_iter=3):
@@ -818,8 +860,8 @@ def find_edge(f, a, b, *args, max_iter=3):
         return b, fb
 
 
-def find_z_enp_on_interval(opt_model, stop_idx, start_t, end_t, z_estimate, 
-                           fld, wvl, fct=enp_z_coordinate, **kwargs):
+def find_t_prm_on_interval(opt_model, stop_idx, start_t, end_t, t_estimate, 
+                           fld, wvl, fct_plus_args, **kwargs):
     """ iterates a ray to [0, 0] on interface stop_ifc, returning aim info
     
     This function finds the entrance pupil location, t_prm, inside a range of pupil locations. The rays in the interval must be trace without throwing TraceError exceptions (ignoring aperture clipping).
@@ -830,7 +872,7 @@ def find_z_enp_on_interval(opt_model, stop_idx, start_t, end_t, z_estimate,
         stop_idx:   index of the aperture stop interface
         start_t:    lower bound of the t_prm interval to be searched
         end_t:      upper bound of the t_prm interval to be searched
-        z_estimate: estimate of pupil location. this estimate must support 
+        t_estimate: estimate of pupil location. this estimate must support 
                     a raytrace up to stop_ifc
         fld:        field point
         wvl:        wavelength of raytrace (nm)
@@ -842,22 +884,20 @@ def find_z_enp_on_interval(opt_model, stop_idx, start_t, end_t, z_estimate,
 
     If the iteration fails, a TraceError will be raised
     """
-    rr = None
+    rr: RayResult = RayResult(None, None)
     def eval_param(t_prm, *args):
-        nonlocal rr
-        t_target = args[-1]
-        final_coord, rr = fct(t_prm, *args[:-1])
-        # print(f"  t_prm={t_prm:12.6f},  ht_at_stop={final_coord[1]:9.6f}")
-        return final_coord[1] - t_target
-        
-    sm = opt_model['seq_model']
-    osp = opt_model['optical_spec']
-    fov = osp['fov']
-    fod = opt_model['analysis_results']['parax_data'].fod
-    t_prm = z_estimate
-    obj_dist = fod.obj_dist
+        nonlocal rr, t_target
+        final_coord, rr = fct(t_prm, *args)
+        ht_at_stop = final_coord[1] - t_target
+        logger.debug(f"  ray passed at t_prm={t_prm:10.5f},  "
+                     f"{ht_at_stop=:7.3f}")
+        return ht_at_stop
 
-    pt0, dir0 = osp.obj_coords(fld)
+
+    fct, args = fct_plus_args
+
+    fod = opt_model['analysis_results']['parax_data'].fod
+    t_prm = t_estimate
     t_target = 0.  # chief ray -> center of stop surface
     results = None
     with warnings.catch_warnings():
@@ -866,9 +906,7 @@ def find_z_enp_on_interval(opt_model, stop_idx, start_t, end_t, z_estimate,
             # do 1D iteration if field and target points are zero in x
             try:
                 t_prm, results = newton(eval_param, t_prm,
-                                        args=(sm, stop_idx, dir0,
-                                              obj_dist, wvl, t_target),
-                                        rtol=1e-7,
+                                        args=args, rtol=1e-7,
                                         disp=False, full_output=True)
             except RuntimeError as rte:
                 # if we come here, start_y is a RuntimeResults object
@@ -882,8 +920,6 @@ def find_z_enp_on_interval(opt_model, stop_idx, start_t, end_t, z_estimate,
             if abs(ht_at_stop - t_target) < 1e-6:
                 results.converged = True
 
-            start_coords = np.array([0., 0., t_prm])
-
             if results.converged == False:
                 logger.debug(f'  {results.method} converged: '
                              f'{results.converged},  # fct evals='
@@ -891,23 +927,20 @@ def find_z_enp_on_interval(opt_model, stop_idx, start_t, end_t, z_estimate,
                              f'{t_prm=:9.4f}')
                 try:
                     t_prm, results = brentq(eval_param, start_t, end_t,
-                                            args=(sm, stop_idx, dir0,
-                                                fod.obj_dist, wvl, t_target),
-                                            rtol=np.float64(1e-7),
+                                            args=args, rtol=np.float64(1e-7),
                                             disp=False, full_output=True)
                 except RuntimeError as rte:
                     # if we come here, start_y is a RuntimeResults object
                     # print(rte)
                     t_prm = results.root
-                start_coords = np.array([0., 0., t_prm])
 
         else:  # floating stop surface - use entrance pupil for aiming
-            start_coords = np.array([0., 0., fod.enp_dist])
+            t_prm = 0.
 
     logger.debug(f'  {results.method} converged: {results.converged},  '
                  f'# fct evals={results.function_calls}  msg: "{results.flag}"')
     
-    return start_coords, rr, results
+    return t_prm, rr, results
 
 
 def find_z_enp(opt_model, stop_idx, z_enp_0, fld, wvl, **kwargs):

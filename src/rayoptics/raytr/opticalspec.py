@@ -12,11 +12,14 @@ import math
 import numpy as np
 import logging
 
+from rayoptics.coord_geometry_types import Vec2d, Vec3d, Dir3d
+
 from rayoptics.parax.firstorder import (compute_first_order,
                                         list_parax_trace_fotr)
 from rayoptics.parax import etendue
 from rayoptics.parax import idealimager
 from rayoptics.raytr.trace import aim_chief_ray, get_chief_ray_pkg
+from rayoptics.raytr import rayiter
 from rayoptics.raytr.wideangle import eval_real_image_ht
 import rayoptics.optical.model_constants as mc
 from opticalglass.spectral_lines import get_wavelength
@@ -343,7 +346,7 @@ class OpticalSpecs:
                     rot_mat_d2s = rot_v1_into_v2(d0, np.array([0., 0., 1.]))
                     pt1 = np.matmul(rot_mat_d2s, pupil_pt)
                     if aim_info is not None:
-                        z_enp = aim_info
+                        z_enp = aim_info.z_enp
                     obj2enp_dist = -(fod.obj_dist + z_enp)
                     if self.conjugate_type('object') == 'infinite':
                         # rotate the on-axis object pt into the incident direction 
@@ -356,7 +359,7 @@ class OpticalSpecs:
                     pt1[2] -= obj2enp_dist
 
                 else:
-                    aim_pt = [0., 0.] if aim_info is None else aim_info
+                    aim_pt = [0., 0.] if aim_info is None else aim_info.aim_pt
                     obj2enp_dist = fod.obj_dist + z_enp
                     pt1 = np.array([eprad*pupil[0]+aim_pt[0], 
                                     eprad*pupil[1]+aim_pt[1],
@@ -388,7 +391,7 @@ class OpticalSpecs:
                 if d0 is not None:
                     cr_dir = d0[:2]
                 else:
-                    aim_pt = aim_info
+                    aim_pt = aim_info.aim_pt
                     pt1 = np.array([aim_pt[0], aim_pt[1], 
                                     fod.obj_dist+fod.enp_dist])
                     cr_dir = normalize(pt1 - pt0)[:2]
@@ -1022,7 +1025,7 @@ class FieldSpec:
                      pkg = eval_real_image_ht(opt_model, fld, wvl)
                      (obj_pt, obj_dir), z_enp = pkg
                      if self.is_wide_angle:
-                        fld.aim_info = z_enp
+                        fld.aim_info.z_enp = z_enp
                      else: # compute offset at paraxial entrance pupil
                         del_z = fod.enp_dist - z_enp
                         if is_fuzzy_zero(obj_dir[2]):
@@ -1030,7 +1033,7 @@ class FieldSpec:
                         else:
                             aim_pt = del_z * np.array([obj_dir[0]/obj_dir[2], 
                                                        obj_dir[1]/obj_dir[2]])
-                        fld.aim_info = aim_pt                         
+                        fld.aim_info.aim_pt = aim_pt                         
                      return obj_pt, obj_dir
                 else:
                     max_field_ang = math.atan(pr[0][mc.slp])
@@ -1062,7 +1065,7 @@ class FieldSpec:
                      pkg = eval_real_image_ht(opt_model, fld, wvl)
                      (obj_pt, obj_dir), z_enp = pkg
                      if self.is_wide_angle:
-                        fld.aim_info = z_enp
+                        fld.aim_info.z_enp = z_enp
                      else: # compute offset at paraxial entrance pupil
                         del_z = fod.enp_dist - z_enp
                         if is_fuzzy_zero(obj_dir[2]):
@@ -1070,7 +1073,7 @@ class FieldSpec:
                         else:
                             aim_pt = del_z * np.array([obj_dir[0]/obj_dir[2], 
                                                        obj_dir[1]/obj_dir[2]])
-                        fld.aim_info = aim_pt                         
+                        fld.aim_info.aim_pt = aim_pt                         
                      return obj_pt, obj_dir
                 else:
                     max_field_ht = pr[0][mc.ht]
@@ -1133,9 +1136,8 @@ class Field:
         vlx: -x vignetting factor
         vly: -y vignetting factor
         wt: field weight
-        aim_info: x, y chief ray coords on the paraxial entrance pupil plane, 
-                  or z_enp for wide angle fovs
-        chief_ray: ray package for the ray from the field point throught the
+        aim_info: rayiter.AimInfo instance that can be queried for either tangent plane coords or z_enp for wide angle fovs
+        chief_ray: ray package for the ray from the field point through the
                    center of the aperture stop, traced in the central
                    wavelength
         ref_sphere: a tuple containing (image_pt, ref_dir, ref_sphere_radius)
@@ -1152,7 +1154,7 @@ class Field:
         self.vlx: float = 0.0
         self.vly: float = 0.0
         self.wt: float = wt
-        self.aim_info = None
+        self.aim_info: rayiter.AimInfo|None = None
         self.chief_ray = None
         self.ref_sphere = None
         self.fov = fov
