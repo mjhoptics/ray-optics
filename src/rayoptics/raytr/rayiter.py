@@ -906,7 +906,7 @@ def find_t_prm_on_interval(opt_model, stop_idx, start_t, end_t, t_estimate,
             # do 1D iteration if field and target points are zero in x
             try:
                 t_prm, results = newton(eval_param, t_prm,
-                                        args=args, rtol=1e-7,
+                                        args=args, rtol=5e-6,
                                         disp=False, full_output=True)
             except RuntimeError as rte:
                 # if we come here, start_y is a RuntimeResults object
