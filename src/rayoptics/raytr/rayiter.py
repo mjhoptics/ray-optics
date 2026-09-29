@@ -637,7 +637,7 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
         if rr.err is None:
             ht_at_stop = final_coord[mc.y]
             logger.debug(f"  ray passed at t_prm={t_prm:10.5f},  "
-                         f"{ht_at_stop=:7.3f}")
+                         f"{ht_at_stop=:7.3g}")
             # print(f"  ray passed at z_enp={z_enp:10.5f}, {ht_at_stop=:7.3f}")
             return ht_at_stop
         else:
@@ -682,7 +682,7 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
         if rr.err is None:
             ht_at_stop = final_coord[mc.y]
             logger.debug(f"  ray passed at t_prm={t_prm:10.5f},  "
-                         f"{ht_at_stop=:7.3f}")
+                         f"{ht_at_stop=:7.3g}")
             successes += 1
             if start_t is None:
                 start_t = t_prm, ht_at_stop
@@ -890,9 +890,8 @@ def find_t_prm_on_interval(opt_model, stop_idx, start_t, end_t, t_estimate,
         final_coord, rr = fct(t_prm, *args)
         ht_at_stop = final_coord[1] - t_target
         logger.debug(f"  ray passed at t_prm={t_prm:10.5f},  "
-                     f"{ht_at_stop=:7.3f}")
+                     f"{ht_at_stop=:7.3g}")
         return ht_at_stop
-
 
     fct, args = fct_plus_args
 
@@ -915,7 +914,7 @@ def find_t_prm_on_interval(opt_model, stop_idx, start_t, end_t, t_estimate,
             except terr.TraceError as ray_err:
                 logger.debug(f"trace error: {ray_err.surf}")
                 t_prm = results.root
-            
+
             ht_at_stop = rr.pkg.ray[stop_idx][mc.p][mc.y]
             if abs(ht_at_stop - t_target) < 1e-6:
                 results.converged = True
