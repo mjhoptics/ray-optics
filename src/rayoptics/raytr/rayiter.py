@@ -49,6 +49,15 @@ class AimInfo:
         self.aim_info: Vec3d = aim_info
         self.xyz_selector: int = xyz_selector
 
+    def __repr__(self):
+        return f"AimInfo(aim_info={self.aim_info}, xyz_selector={self.xyz_selector})"
+
+    def __str__(self):
+        if self.xyz_selector == 2:
+            return f"AimInfo: z_enp={self.z_enp}"
+        else:
+            return f"AimInfo: aim_pt=[{self.aim_pt[0]}, {self.aim_pt[1]}]"
+    
     @property
     def aim_pt(self) -> Vec2d:
         return self.aim_info[:2]
