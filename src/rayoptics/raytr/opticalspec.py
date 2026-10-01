@@ -1025,7 +1025,8 @@ class FieldSpec:
                      pkg = eval_real_image_ht(opt_model, fld, wvl)
                      (obj_pt, obj_dir), z_enp = pkg
                      if self.is_wide_angle:
-                        fld.aim_info.z_enp = z_enp
+                        fld.aim_info = rayiter.AimInfo(
+                            np.array([0., 0., z_enp]), 2)
                      else: # compute offset at paraxial entrance pupil
                         del_z = fod.enp_dist - z_enp
                         if is_fuzzy_zero(obj_dir[2]):
@@ -1033,7 +1034,9 @@ class FieldSpec:
                         else:
                             aim_pt = del_z * np.array([obj_dir[0]/obj_dir[2], 
                                                        obj_dir[1]/obj_dir[2]])
-                        fld.aim_info.aim_pt = aim_pt                         
+                        fld.aim_info = rayiter.AimInfo(
+                            np.array([aim_pt[0], aim_pt[1], 
+                                      fod.enp_dist]), 1)                        
                      return obj_pt, obj_dir
                 else:
                     max_field_ang = math.atan(pr[0][mc.slp])
@@ -1065,7 +1068,8 @@ class FieldSpec:
                      pkg = eval_real_image_ht(opt_model, fld, wvl)
                      (obj_pt, obj_dir), z_enp = pkg
                      if self.is_wide_angle:
-                        fld.aim_info.z_enp = z_enp
+                        fld.aim_info = rayiter.AimInfo(
+                            np.array([0., 0., z_enp]), 2)
                      else: # compute offset at paraxial entrance pupil
                         del_z = fod.enp_dist - z_enp
                         if is_fuzzy_zero(obj_dir[2]):
@@ -1073,7 +1077,8 @@ class FieldSpec:
                         else:
                             aim_pt = del_z * np.array([obj_dir[0]/obj_dir[2], 
                                                        obj_dir[1]/obj_dir[2]])
-                        fld.aim_info.aim_pt = aim_pt                         
+                        fld.aim_info = rayiter.AimInfo(
+                            np.array([aim_pt[0], aim_pt[1], fod.enp_dist]), 1)
                      return obj_pt, obj_dir
                 else:
                     max_field_ht = pr[0][mc.ht]
@@ -1136,7 +1141,7 @@ class Field:
         vlx: -x vignetting factor
         vly: -y vignetting factor
         wt: field weight
-        aim_info: rayiter.AimInfo instance that can be queried for either tangent plane coords or z_enp for wide angle fovs
+        aim_info: class:`rayiter.AimInfo` instance that can be queried for either tangent plane coords or z_enp for wide angle fovs
         chief_ray: ray package for the ray from the field point through the
                    center of the aperture stop, traced in the central
                    wavelength
