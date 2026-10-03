@@ -631,15 +631,15 @@ def aim_chief_ray(opt_model, fld, wvl=None):
     osp = opt_model['optical_spec']
     if wvl is None:
         wvl = seq_model.central_wavelength()
-    stop_idx = seq_model.stop_surface
+
+    stop_idx = 1 if (stop_idx:=seq_model.stop_surface) is None else stop_idx
 
     pt0, d0 = osp.obj_coords(fld)
     fod = opt_model['analysis_results']['parax_data'].fod
-    not_wa = not osp['fov'].is_wide_angle
 
     t_targ = rayiter.AimInfo(np.array([0., 0., fod.enp_dist]))
 
-    if osp['fov'].is_wide_angle:
+    if (is_wide_angle:=osp['fov'].is_wide_angle):
         t_targ.xyz_selector = 2
         del_t = -fod.enp_dist/16
         eval_pkg = (rayiter.enp_z_coordinate, 
@@ -647,15 +647,13 @@ def aim_chief_ray(opt_model, fld, wvl=None):
                     (t_targ, del_t)
                     )
     else:
-        not_wa = not osp['fov'].is_wide_angle
-
         if fld.y == 0 and not fld.x == 0:
             t_targ.xyz_selector = 0
 
         del_t = 0.125 * d0[1]/d0[2]
         obj2enp_dist = fod.obj_dist + fod.enp_dist
         eval_pkg = (rayiter.surface_coordinate_1d, 
-                    (seq_model, stop_idx, t_targ.xyz_selector, pt0, obj2enp_dist, wvl, not_wa), 
+                    (seq_model, stop_idx, t_targ.xyz_selector, pt0, obj2enp_dist, wvl, (not is_wide_angle)), 
                     (t_targ, del_t)
                     )
 

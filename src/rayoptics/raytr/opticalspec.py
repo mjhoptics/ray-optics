@@ -328,7 +328,8 @@ class OpticalSpecs:
                     pupil_value = 2*fod.enp_radius
 
         aim_info = None
-        if hasattr(fld, 'aim_info') and fld.aim_info is not None:
+        if hasattr(fld, 'aim_info') and isinstance(fld.aim_info, 
+                                                   rayiter.AimInfo):
             aim_info = fld.aim_info
         z_enp = fod.enp_dist
         # generate starting pt and dir depending on whether the pupil spec is 
@@ -1290,8 +1291,9 @@ class Field:
 
     def __json_decode__(self, **attrs):
         for a_key, a_val in attrs.items():
-            if a_key == 'aim_pt':
+            if a_key == 'aim_pt' or a_key == 'aim_info':
                 a_key = 'aim_info'
+                a_val = None
 
             setattr(self, a_key, a_val)
 

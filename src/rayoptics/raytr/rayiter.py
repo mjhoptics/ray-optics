@@ -662,8 +662,6 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
 
     fod = opm['ar']['parax_data'].fod
 
-    stop_idx = 1 if stop_idx is None else stop_idx
-
     pt0, dir0 = osp.obj_coords(fld)
     logger.info(f"{fov.key[0]}, {fov.key[1]} {fld.yv}:   "
                 f"obj dir sine={dir0[1]:8.4f}")
