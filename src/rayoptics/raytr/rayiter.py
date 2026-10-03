@@ -46,11 +46,11 @@ class AimInfo:
         xyz_selector (int): The index for selecting the appropriate coordinate view.
     """
     def __init__(self, aim_info: Vec3d, xyz_selector: int=1):
-        self.aim_info: Vec3d = aim_info
+        self._aim_info: Vec3d = aim_info
         self.xyz_selector: int = xyz_selector
 
     def __repr__(self):
-        return f"AimInfo(aim_info={self.aim_info}, xyz_selector={self.xyz_selector})"
+        return f"AimInfo(aim_info={self._aim_info}, xyz_selector={self.xyz_selector})"
 
     def __str__(self):
         if self.xyz_selector == 2:
@@ -60,27 +60,27 @@ class AimInfo:
     
     @property
     def aim_pt(self) -> Vec2d:
-        return self.aim_info[:2]
+        return self._aim_info[:2]
 
     @aim_pt.setter
     def aim_pt(self, value: V2d):
-        self.aim_info[:2] = np.array(value)
+        self._aim_info[:2] = np.array(value)
 
     @property
     def z_enp(self) -> float:
-        return self.aim_info[2]
+        return self._aim_info[2]
 
     @z_enp.setter
     def z_enp(self, value: float):
-        self.aim_info[2] = value
+        self._aim_info[2] = value
 
     @property
     def t_prm(self) -> float:
-        return self.aim_info[self.xyz_selector]
+        return self._aim_info[self.xyz_selector]
 
     @t_prm.setter
     def t_prm(self, value: float):
-        self.aim_info[self.xyz_selector] = value
+        self._aim_info[self.xyz_selector] = value
 
 
 def iterate_ray(opt_model, ifcx, xy_target, fld, wvl, **kwargs):
