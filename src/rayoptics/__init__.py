@@ -17,7 +17,7 @@
         - :mod:`~.zemax`: handles import of Zemax .zmx and .zar files
 
         - :mod:`opticalglass`: this package interfaces with glass manufacturer
-          optical data and the RefractiveIndex.Info website
+          optical data, Zemax AGF files and the RefractiveIndex.Info website
 
     The :mod:`~.gui` subpackage is a layer that implements the platform
     neutral part of the graphical user interface.
@@ -54,4 +54,4 @@ def listobj(obj):
     try:
         print(obj.listobj_str())
     except AttributeError:
-        print(repr(obj))
+        print(str(obj))
