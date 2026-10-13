@@ -35,12 +35,15 @@ def read_obench_url(url, **kwargs) -> tuple["OpticalModel", tuple[dict, dict]]:
 
     obench_input, obench_dict = read_url(url, **kwargs)
 
-    opt_model = read_lens(obench_dict, **kwargs)
+    if len(obench_input) > 0:
+        opt_model = read_lens(obench_dict, **kwargs)
 
-    if kwargs.get('do_update', True):
-        opt_model.update_model()
+        if kwargs.get('do_update', True):
+            opt_model.update_model()
 
-    _track_contents['obench input'] = obench_input   # type: ignore
+        _track_contents['obench input'] = obench_input   # type: ignore
+    else:
+        opt_model = None
     return opt_model, (_track_contents, {})   # type: ignore
 
 
@@ -54,28 +57,31 @@ def read_url(url, **kwargs) -> tuple[list, dict]:
     url1 = url.replace('OpticalBench.htm#', '')
     url2 = url1.partition(',')[0]
     r = requests.get(url2, allow_redirects=True)
+    if r.status_code == requests.codes.ok:
+    
+        apparent_encoding = r.apparent_encoding
+        r.encoding = r.apparent_encoding
+        inpt = r.text
 
-    apparent_encoding = r.apparent_encoding
-    r.encoding = r.apparent_encoding
-    inpt = r.text
+        lines = inpt.splitlines()
+        inpt = [l.split('\t') for l in lines]
+        obench_dict = {}
+        for line in inpt:
+            if len(line[0]) > 0:
+                if line[0][0] == '[':
+                    # process new section header, initialize input list
+                    key = line[0][1:-1]
+                    obench_dict[key] = []
+                else:
+                    # add input to the currect section's list of inputs
+                    obench_dict[key].append(line)
 
-    lines = inpt.splitlines()
-    inpt = [l.split('\t') for l in lines]
-    obench_dict = {}
-    for line in inpt:
-        if len(line[0]) > 0:
-            if line[0][0] == '[':
-                # process new section header, initialize input list
-                key = line[0][1:-1]
-                obench_dict[key] = []
-            else:
-                # add input to the currect section's list of inputs
-                obench_dict[key].append(line)
+        _track_contents['encoding'] = apparent_encoding   # type: ignore
+        _track_contents['obench db'] = obench_dict   # type: ignore
 
-    _track_contents['encoding'] = apparent_encoding   # type: ignore
-    _track_contents['obench db'] = obench_dict   # type: ignore
-
-    return lines, obench_dict
+        return lines, obench_dict
+    else:
+        return list(), dict()
 
 
 def read_lens(inpts, opt_model=None) -> OpticalModel:
