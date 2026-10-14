@@ -23,7 +23,7 @@ from rayoptics.util.misc_math import isanumber
 
 import opticalglass.util as og_util
 from opticalglass.glasslibs import GlassCatalog
-from opticalglass.glassfactory import og_glass_libs
+from opticalglass.glassfactory import og_glass_libs, create_glass
 from opticalglass import opticalmedium as om
 from opticalglass import modelglass as mg
 
@@ -634,6 +634,9 @@ class CVGlassHandler(GlassHandlerBase):
     This class relies on GlassHandlerBase to provide most of the functionality
     needed to find the requested glass or a substitute.
     """
+    def __init__(self, filename: str):
+        super().__init__(filename)
+        create_special_catalog()
 
     def process_glass_data(self, glass_data) -> om.OpticalMedium:
         if isanumber(glass_data):
@@ -668,3 +671,29 @@ class CVGlassHandler(GlassHandlerBase):
             else:  # name with no data. default to crown glass
                 medium = om.ConstantIndex(1.5, 'not '+name)
                 return medium
+
+
+def create_special_catalog():
+    """ recreate the CODE V SPECIAL materials catalog using RII data
+    
+    Add additional materials to the `special` dictionary as they are 
+    encountered. Make sure the material name matches the CODE V material name.
+    """
+    special_materials = {
+        'SILICON': "https://refractiveindex.info/database/data/main/Si/nk/Li-293K.yml", 
+        'ZNS': "https://refractiveindex.info/database/data/main/ZnS/nk/Debenham.yml", 
+        'GERMMW': "https://refractiveindex.info/database/data/main/Ge/nk/Amotchkina.yml", 
+        'GERMLW': "https://refractiveindex.info/database/data/main/Ge/nk/Li-293K.yml", 
+        'ACRYLIC': "https://refractiveindex.info/database/data/organic/(C5H8O2)n%20-%20poly(methyl%20methacrylate)/nk/Sultanova.yml",
+        }
+    cat_name = 'special'
+
+    if not (cat_name in og_glass_libs['user']):
+        special_cv = GlassCatalog(cat_name, {})
+        for name, url in special_materials.items():
+            mat = create_glass(url, 'rindexinfo')
+            mat.label = name
+            mat._catalog = cat_name
+            special_cv[name] = mat
+
+        og_glass_libs['user'][cat_name] = special_cv
