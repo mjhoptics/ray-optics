@@ -104,15 +104,23 @@ def fit_data_range(x_data, margin=0.05, range_trunc=0.25, **kwargs):
 
 def calc_render_color_for_material(matl):
     """ get element color based on V-number of glass"""
-    try:
-        gc = float(matl.glass_code())
-    except AttributeError:
-        return (255, 255, 255, 64)  # white
+
+    if matl.within_wl_range('F') and matl.within_wl_range('C'):
+        try:
+            gc = float(matl.glass_code())
+        except AttributeError:
+            return (255, 255, 255, 64)  # white
+        except TypeError:
+            return (127, 127, 127, 64)  # grey
+        except ValueError:
+            return (127, 127, 127, 64)  # grey
+        else:
+            # set element color based on V-number
+            indx = round(1.0 + (int(gc)/1000), 3)
+            vnbr = round(100.0*(gc - int(gc)), 3)
+            dsg, rgb = gp.find_glass_designation(indx, vnbr)
+            if rgb is None:
+                return [228, 237, 243, 64]  # ED designation
+            return rgb
     else:
-        # set element color based on V-number
-        indx = round(1.0 + (int(gc)/1000), 3)
-        vnbr = round(100.0*(gc - int(gc)), 3)
-        dsg, rgb = gp.find_glass_designation(indx, vnbr)
-        if rgb is None:
-            return [228, 237, 243, 64]  # ED designation
-        return rgb
+        return (127, 127, 127, 64)  # grey
