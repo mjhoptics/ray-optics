@@ -676,6 +676,7 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
     prev_t = None
     end_t = None
     t_prm = t_targ_0.t_prm
+    t_target = 0.
     keep_going = True
     direction = 'first'
     first_surf_misses = 0
@@ -691,6 +692,11 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
             logger.debug(f"  ray passed at t_prm={t_prm:10.5f},  "
                          f"{ht_at_stop=:7.3g}")
             successes += 1
+
+            if abs(ht_at_stop - t_target) < 1e-6:
+                t_targ_0.t_prm = t_prm
+                return t_targ_0, rr
+
             if start_t is None:
                 start_t = t_prm, ht_at_stop
             prev_t = end_t
@@ -817,7 +823,8 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
                 logger.debug(f"  fld: {fld.yv:3.1f}:   {t_prm_edge_a=:8.4f}  "
                     f"{t_prm_edge_b=:8.4f}  {t_prm_cntr=:8.4f}  "
                     f"{ht_at_stop=:10.2e}")
-                return t_prm_b, rr
+                t_targ_0.t_prm = t_prm_b
+                return t_targ_0, rr
 
     # compute the straightline crossing pt given the interval
     if is_fuzzy_zero(end_t[1] - start_t[1]):

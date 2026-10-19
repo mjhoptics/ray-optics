@@ -629,15 +629,16 @@ def aim_chief_ray(opt_model, fld, wvl=None):
     """ aim chief ray at center of stop surface and save results on **fld** """
     seq_model = opt_model['seq_model']
     osp = opt_model['optical_spec']
+    fod = opt_model['analysis_results']['parax_data'].fod
     if wvl is None:
         wvl = seq_model.central_wavelength()
 
     stop_idx = 1 if (stop_idx:=seq_model.stop_surface) is None else stop_idx
 
     pt0, d0 = osp.obj_coords(fld)
-    fod = opt_model['analysis_results']['parax_data'].fod
-
-    t_targ = rayiter.AimInfo(np.array([0., 0., fod.enp_dist]))
+    t_targ = fld.aim_info
+    if t_targ is None:
+        t_targ = rayiter.AimInfo(np.array([0., 0., fod.enp_dist]))
 
     if (is_wide_angle:=osp['fov'].is_wide_angle):
         t_targ.xyz_selector = 2
