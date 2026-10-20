@@ -816,7 +816,8 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
             else:
                 # there is no ray that passes thru the center of the stop 
                 # surface.
-                logger.warning(f"chief ray trace failed at field {fld.yv:3.1f}")
+                logger.warning(f"chief ray trace failed at field "
+                               f"{fld.xv:6.1f}, {fld.yv:6.1f}")
                 t_prm_cntr = t_prm_edge_a + (t_prm_edge_b - t_prm_edge_a)/2
                 final_coord, rr = fct(t_prm_cntr, *args)
                 ht_at_stop = final_coord[mc.y]

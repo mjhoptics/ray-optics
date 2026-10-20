@@ -640,26 +640,33 @@ def aim_chief_ray(opt_model, fld, wvl=None):
     if t_targ is None:
         t_targ = rayiter.AimInfo(np.array([0., 0., fod.enp_dist]))
 
-    if (is_wide_angle:=osp['fov'].is_wide_angle):
-        t_targ.xyz_selector = 2
-        del_t = -fod.enp_dist/16
-        eval_pkg = (rayiter.enp_z_coordinate, 
-                    (seq_model, stop_idx, d0, fod.obj_dist, wvl), 
-                    (t_targ, del_t)
-                    )
+    if not fld.y == 0 and not fld.x == 0:
+        aim_info, rr = iterate_ray(opt_model, stop_idx, np.array([0., 0.]),
+                                fld, wvl)
+
     else:
-        if fld.y == 0 and not fld.x == 0:
-            t_targ.xyz_selector = 0
+        if (is_wide_angle:=osp['fov'].is_wide_angle):
+            t_targ.xyz_selector = 2
+            del_t = -fod.enp_dist/16
+            eval_pkg = (rayiter.enp_z_coordinate, 
+                        (seq_model, stop_idx, d0, fod.obj_dist, wvl), 
+                        (t_targ, del_t)
+                        )
+        else:
+            if fld.y == 0 and not fld.x == 0:
+                t_targ.xyz_selector = 0
+            if osp.conjugate_type() == 'infinite':
+                del_t = 0.125 * d0[1]/d0[2]
+            else:
+                del_t = 0.125 * fod.enp_radius
+            obj2enp_dist = fod.obj_dist + fod.enp_dist
+            eval_pkg = (rayiter.surface_coordinate_1d, 
+                        (seq_model, stop_idx, t_targ.xyz_selector, pt0, obj2enp_dist, wvl, (not is_wide_angle)), 
+                        (t_targ, del_t)
+                        )
 
-        del_t = 0.125 * d0[1]/d0[2]
-        obj2enp_dist = fod.obj_dist + fod.enp_dist
-        eval_pkg = (rayiter.surface_coordinate_1d, 
-                    (seq_model, stop_idx, t_targ.xyz_selector, pt0, obj2enp_dist, wvl, (not is_wide_angle)), 
-                    (t_targ, del_t)
-                    )
-
-    aim_info, rr = rayiter.find_real_enp(opt_model, stop_idx, fld, wvl, 
-                                         eval_pkg, check_direction=True)
+        aim_info, rr = rayiter.find_real_enp(opt_model, stop_idx, fld, wvl, 
+                                            eval_pkg, check_direction=True)
 
     return aim_info
 
