@@ -641,8 +641,10 @@ def aim_chief_ray(opt_model, fld, wvl=None):
         t_targ = rayiter.AimInfo(np.array([0., 0., fod.enp_dist]))
 
     if not fld.y == 0 and not fld.x == 0:
-        aim_info, rr = iterate_ray(opt_model, stop_idx, np.array([0., 0.]),
-                                fld, wvl)
+        start_coord, rr = iterate_ray(opt_model, stop_idx, np.array([0., 0.]),
+                                      fld, wvl)
+        aim_info = rayiter.AimInfo(np.array([start_coord[0], start_coord[1], 
+                                             fod.enp_dist]))
 
     else:
         if (is_wide_angle:=osp['fov'].is_wide_angle):
