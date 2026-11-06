@@ -10,12 +10,14 @@
 import warnings
 import logging
 from dataclasses import dataclass
+import operator
 
 from rayoptics.coord_geometry_types import V2d, Vec2d, Vec3d, Dir3d
 
 from math import sqrt, copysign, atan2
 import numpy as np
 from scipy.optimize import newton, brentq, fsolve
+import scipy.optimize as sciopt
 
 import rayoptics.optical.model_constants as mc
 
@@ -417,6 +419,111 @@ def calc_vignetted_ray(opm, xy, start_dir, fld, wvl, max_iter_count=50):
     logger.info(f" ray: ({start_dir[0]:2.0f}, {start_dir[1]:2.0f}), "
                 f"vig={vig:8.4f}, limited at ifcs[{clip_indx}]")
     return vig, clip_indx, ray_pkg
+
+
+def secant_brentq(func, x0, args=(), tol=1.48e-8, maxiter=50,
+                  x1=None, rtol=0.0,
+                  full_output=False, disp=True):
+    """
+    Find a root of a real or complex function using the secant method.
+
+    Based on `scipy.optimize.newton`, it uses a forward difference and the secant method of `newton` to bracket the zero. The bracketed zero is handed to brentq to find the solution.
+    """
+    # Must agree with CONVERGED, SIGNERR, CONVERR, ...  in zeros.h
+    _ECONVERGED = 0
+    _ESIGNERR = -1  # used in _chandrupatla
+    _ECONVERR = -2
+    _EVALUEERR = -3
+    _ECALLBACK = -4
+    _EINPROGRESS = 1
+
+    def _results_select(full_output, r, method):
+        """Select from a tuple of (root, funccalls, iterations, flag)"""
+        x, funcalls, iterations, flag = r
+        if full_output:
+            results = sciopt.RootResults(root=x,
+                                        iterations=iterations,
+                                        function_calls=funcalls,
+                                        flag=flag, method=method)
+            return x, results
+        return x
+
+    if tol <= 0:
+        raise ValueError(f"tol too small ({tol:g} <= 0)")
+    maxiter = operator.index(maxiter)
+    if maxiter < 1:
+        raise ValueError("maxiter must be greater than 0")
+
+    # Convert to float (don't use float(x0); this works also for complex x0)
+    # Use np.asarray because we want x0 to be a numpy object, not a Python
+    # object. e.g. np.complex(1+1j) > 0 is possible, but (1 + 1j) > 0 raises
+    # a TypeError
+    x0 = np.asarray(x0)[()] * 1.0
+    p0 = x0
+    funcalls = 0
+
+    # Secant method
+    method = "secant"
+    if x1 is not None:
+        if x1 == x0:
+            raise ValueError("x1 and x0 must be different")
+        p1 = x1
+    else:
+        eps = 1e-4
+        p1 = x0 * (1 + eps)
+        p1 += (eps if p1 >= 0 else -eps)
+    q0 = func(p0, *args)
+    funcalls += 1
+    q1 = func(p1, *args)
+    funcalls += 1
+    if abs(q1) < abs(q0):
+        p0, p1, q0, q1 = p1, p0, q1, q0
+    if q0 * q1 >= 0:
+        # zero hasn't been bracketed yet
+        for itr in range(maxiter):
+            # print(f"secant: {itr=:2d}: {p0=:10.3e}, {q0=:10.3e}  -  {p1=:10.3e}, {q1=:10.3e}")
+            if q1 == q0:
+                if p1 != p0:
+                    msg = f"Tolerance of {p1 - p0} reached."
+                    if disp:
+                        msg += (
+                            f" Failed to converge after {itr + 1} iterations,"
+                            f" value is {p1}."
+                        )
+                        raise RuntimeError(msg)
+                    logger.debug(f" secant_brentq: q1 == q0: {msg}")
+                    warnings.warn(msg, RuntimeWarning, stacklevel=2)
+                p = (p1 + p0) / 2.0
+                logger.debug(f" secant_brentq: {p=}, secant converged after {itr + 1} iterations, {funcalls} function calls")
+                return _results_select(
+                    full_output, (p, funcalls, itr + 1, _ECONVERR), method)
+            else:
+                if abs(q1) > abs(q0):
+                    p = (-q0 / q1 * p1 + p0) / (1 - q0 / q1)
+                else:
+                    p = (-q1 / q0 * p0 + p1) / (1 - q1 / q0)
+            if np.isclose(p, p1, rtol=rtol, atol=tol):
+                logger.debug(f" secant_brentq: secant converged after {itr + 1} iterations, {funcalls} function calls")
+                return _results_select(
+                    full_output, (p, funcalls, itr + 1, _ECONVERGED), method)
+            p0, q0 = p1, q1
+            p1 = p
+            q1 = func(p1, *args)
+            funcalls += 1
+            if q0 * q1 < 0:
+                logger.debug(f" secant_brentq: zero bracketed after {itr + 1} iterations, {funcalls} function calls")
+                break
+
+        if disp and q0 * q1 >= 0:
+            msg = f"Failed to converge after {itr + 1} iterations, value is {p}."
+            logger.debug(f" secant_brentq: {msg}")
+            raise RuntimeError(msg)
+
+    results = brentq(func, p0, p1, args=args, xtol=tol, rtol=rtol, 
+                     maxiter=maxiter, full_output=full_output, disp=disp)
+    root, root_results = results
+    logger.debug(f" secant_brentq: solution p={root}, {root_results.iterations} iterations, {root_results.function_calls} function calls")
+    return results
 
 
 def iterate_pupil_ray(opt_model, indx, xy, start_r0, r_target, 
