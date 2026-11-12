@@ -760,6 +760,7 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
             return None
 
     fct, args, (t_targ_0, del_t) = eval_pkg
+    fct_plus_args = fct, args
     
     sm = opm['seq_model']
     osp = opm['osp']
@@ -771,11 +772,13 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
     logger.info(f"{fov.key[0]}, {fov.key[1]} {fld.yv}:   "
                 f"obj dir sine={dir0[1]:8.4f}")
 
-    # filter on-axis chief ray. t_prm is the paraxial result.
+    # filter on-axis chief ray if it goes thru the stop center. 
+    # t_prm is the paraxial result in that case.
     if dir0[2] == 1:  # axial chief ray
         final_coord, rr = fct(t_targ_0.t_prm, *args)
-        logger.info(f"  axial chief {t_targ_0.t_prm=:8.4f}  {rr.err is None}")
-        return t_targ_0, rr
+        if final_coord[mc.y] == 0.:
+            logger.info(f"  axial chief {t_targ_0.t_prm=:8.4f}  {rr.err is None}")
+            return t_targ_0, rr
 
     start_t = None
     prev_t = None
@@ -799,7 +802,7 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
                          f"{ht_at_stop=:9.3g}   (find_real_enp)")
             successes += 1
 
-            if abs(ht_at_stop - t_target) < 1e-6:
+            if abs(ht_at_stop - t_target) < 5e-6:
                 t_targ_0.t_prm = t_prm
                 return t_targ_0, rr
 
