@@ -173,10 +173,13 @@ def iterate_ray(opt_model, ifcx, xy_target, fld, wvl, **kwargs):
                 # do 1D iteration if field and target points are zero in x
                 y_target = xy_target[1]
                 try:
-                    start_y, results = newton(y_stop_coordinate, 0.,
-                                              args=(seq_model, ifcx, pt0,
-                                                    obj2enp_dist, wvl, y_target, not_wa),
-                                              disp=False, full_output=True)
+                    start_y, results = secant_brentq(y_stop_coordinate, 0.,
+                                                     args=(seq_model, ifcx, pt0,
+                                                           obj2enp_dist, wvl, 
+                                                           y_target, not_wa),
+                                                     tol=1e-7, rtol=5e-6,
+                                                     disp=False, 
+                                                     full_output=True)
                 except RuntimeError as rte:
                     # if we come here, start_y is a RuntimeResults object
                     # print(rte)
@@ -258,11 +261,13 @@ def iterate_ray_raw(pthlist, ifcx, xy_target, pt0, d0,
                 # do 1D iteration if field and target points are zero in x
                 y_target = xy_target[1]
                 try:
-                    start_y, results = newton(y_stop_coordinate, 0.,
-                                              args=(pthlist, ifcx, 
-                                                    pt0, obj2pup_dist, wvl, 
-                                                    y_target, not_wa),
-                                              disp=False, full_output=True)
+                    start_y, results = secant_brentq(y_stop_coordinate, 0.,
+                                                     args=(pthlist, ifcx, pt0,
+                                                           obj2pup_dist, wvl, 
+                                                           y_target, not_wa),
+                                                     tol=1e-7, rtol=5e-6,
+                                                     disp=False, 
+                                                     full_output=True)
                 except RuntimeError as rte:
                     # if we come here, start_y is a RuntimeResults object
                     # print(rte)
@@ -585,17 +590,19 @@ def iterate_pupil_ray(opt_model, indx, xy, start_r0, r_target,
             # see case #2 of issue #225
             eps = 1e-4
             p1 = start_r0 * (1 - eps)
-            start_r, results = newton(r_pupil_coordinate, start_r0, x1=p1,
-                                      args=(opt_model, indx, xy,
-                                            fld, wvl, r_target), 
-                                      tol=1e-6, disp=False, full_output=True)
+            # print(f"p0={start_r0}, {p1=}, is close {np.isclose(start_r0, p1)}")
+            start_r, results = secant_brentq(r_pupil_coordinate, 
+                                             start_r0, x1=p1,
+                                             args=(opt_model, indx, xy,
+                                                   fld, wvl, r_target), 
+                                             tol=1e-7, rtol=5e-5, 
+                                             disp=False, full_output=True)
         except RuntimeError as rte:
             # if we come here, set start_r to a RuntimeResults object
             start_r = results.root
-            print(f"vigcalc.iterate_pupil_ray {rte=}")
+            print(f"rayiter.iterate_pupil_ray {rte=}")
         except terr.TraceError as rt_err:
-            logger.debug(f"  {type(rt_err).__name__}: surf={rt_err.surf}    "
-                         f"rel_p1={rt_err.rel_p1[xy]=:8.5f}   ")
+            logger.debug(f"  {type(rt_err).__name__}: surf={rt_err.surf}    ")
             start_r = 0.9*rt_err.rel_p1[xy]
         start_coords[xy] = start_r
 
@@ -1097,11 +1104,11 @@ def find_z_enp(opt_model, stop_idx, z_enp_0, fld, wvl, **kwargs):
         if stop_idx is not None:
             # do 1D iteration if field and target points are zero in x
             try:
-                z_enp, results = newton(eval_z_enp, z_enp,
-                                        args=(seq_model, stop_idx, dir0,
-                                              obj_dist, wvl, y_target),
-                                        rtol=1e-7,
-                                        disp=False, full_output=True)
+                z_enp, results = secant_brentq(eval_z_enp, z_enp,
+                                               args=(seq_model, stop_idx, dir0,
+                                                     obj_dist, wvl, y_target),
+                                               tol=1e-7, rtol=5e-6,
+                                               disp=False, full_output=True)
             except RuntimeError as rte:
                 # if we come here, start_y is a RuntimeResults object
                 # print(rte)
