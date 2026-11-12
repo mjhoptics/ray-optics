@@ -1022,12 +1022,14 @@ def find_t_prm_on_interval(opt_model, stop_idx, start_t, end_t, t_estimate,
     If the iteration fails, a TraceError will be raised
     """
     rr: RayResult = RayResult(None, None)
+    fct_cache = {}
     def eval_param(t_prm, *args):
         nonlocal rr, t_target
         final_coord, rr = fct(t_prm, *args)
         ht_at_stop = final_coord[1] - t_target
+        fct_cache[t_prm] = ht_at_stop, final_coord, rr
         logger.debug(f"  ray passed at t_prm={t_prm:10.5f},  "
-                     f"{ht_at_stop=:7.3g}")
+                     f"{ht_at_stop=:9.3g}   (find_t_prm_on_interval)")
         return ht_at_stop
 
     fct, args = fct_plus_args
@@ -1039,36 +1041,28 @@ def find_t_prm_on_interval(opt_model, stop_idx, start_t, end_t, t_estimate,
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         if stop_idx is not None:
-            # do 1D iteration if field and target points are zero in x
             try:
-                t_prm, results = newton(eval_param, t_prm,
-                                        args=args, rtol=5e-6,
+                t_prm, results = brentq(eval_param, start_t, end_t, args=args, 
+                                        xtol=1e-7, rtol=np.float64(5e-6),
                                         disp=False, full_output=True)
             except RuntimeError as rte:
-                # if we come here, start_y is a RuntimeResults object
                 # print(rte)
                 t_prm = results.root
-            except terr.TraceError as ray_err:
-                logger.debug(f"trace error: {ray_err.surf}")
-                t_prm = results.root
+            
+            logger.debug(f'  {results.method} converged: '
+                            f'{results.converged},  # fct evals='
+                            f'{results.function_calls}  msg: "{results.flag}" '
+                            f'{t_prm=:9.4f}')
+            
+            min_ht_at_stop = rr.pkg.ray[stop_idx][mc.p][mc.y]
+            for t_p, (ht_at_stop, final_coord, rres) in fct_cache.items():
+                if abs(ht_at_stop) < abs(min_ht_at_stop):
+                    min_ht_at_stop = ht_at_stop
+                    t_prm = t_p
+                    rr = rres
 
-            ht_at_stop = rr.pkg.ray[stop_idx][mc.p][mc.y]
-            if abs(ht_at_stop - t_target) < 1e-6:
+            if abs(min_ht_at_stop - t_target) < 5e-6:
                 results.converged = True
-
-            if results.converged == False:
-                logger.debug(f'  {results.method} converged: '
-                             f'{results.converged},  # fct evals='
-                             f'{results.function_calls}  msg: "{results.flag}" '
-                             f'{t_prm=:9.4f}')
-                try:
-                    t_prm, results = brentq(eval_param, start_t, end_t,
-                                            args=args, rtol=np.float64(1e-7),
-                                            disp=False, full_output=True)
-                except RuntimeError as rte:
-                    # if we come here, start_y is a RuntimeResults object
-                    # print(rte)
-                    t_prm = results.root
 
         else:  # floating stop surface - use entrance pupil for aiming
             t_prm = 0.
