@@ -751,7 +751,7 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
         if rr.err is None:
             ht_at_stop = final_coord[mc.y]
             logger.debug(f"  ray passed at t_prm={t_prm:10.5f},  "
-                         f"{ht_at_stop=:7.3g}")
+                         f"{ht_at_stop=:9.3g}   (find_real_enp_eval_param)")
             # print(f"  ray passed at z_enp={z_enp:10.5f}, {ht_at_stop=:7.3f}")
             return ht_at_stop
         else:
@@ -790,12 +790,13 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
     # if the trace succeeds 5 times in a row, go on to the next phase
     successes = 0
 
+    logger.debug(" begin enp window search")
     while keep_going and trial < 64 and first_surf_misses < 2:
         final_coord, rr = fct(t_prm, *args)
         if rr.err is None:
             ht_at_stop = final_coord[mc.y]
             logger.debug(f"  ray passed at t_prm={t_prm:10.5f},  "
-                         f"{ht_at_stop=:7.3g}")
+                         f"{ht_at_stop=:9.3g}   (find_real_enp)")
             successes += 1
 
             if abs(ht_at_stop - t_target) < 1e-6:
@@ -846,7 +847,7 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
                 # if the first surface was missed, then exit
                 msg1 = f"trial {trial}   {t_prm=:8.4f}"
                 if rr.err.surf == 1:
-                    logger.debug(f"Num 1st surf misses {first_surf_misses}: "
+                    logger.debug(f" num 1st surf misses {first_surf_misses+1}: "
                                  +msg1)
                     del_t = -del_t
                     t_prm = t_targ_0.t_prm
@@ -872,7 +873,7 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
         return None, rr
     t_prm_a, ht_at_stop_a = start_t
     t_prm_b, ht_at_stop_b = end_t
-    logger.debug(f"  start_t={t_prm_a:10.5f}  end_t={t_prm_b:10.5f}")
+    logger.debug(f" enp window: start_t={t_prm_a:10.5f}  end_t={t_prm_b:10.5f}")
 
     # If start and end are equal, then only one ray was successful.
     # Sample t_prm evenly 1 del_t to either side.
@@ -956,14 +957,13 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
         t_estimate = start_t[0] - ((end_t[0] - start_t[0])/
                                    (end_t[1] - start_t[1]))*start_t[1]
 
-    logger.debug(f"  trials: {trial},   {successes=}")
-    logger.debug(f"  t_prm: start_t={a:10.5f} t_estimate={t_estimate:10.5f}  "
-                 f"end_t={b:10.5f}")
-    logger.debug(f"  ht_at_stop: start_t={start_t[1]:10.5f} "
+    logger.debug(f" trials: {trial},   {successes=}")
+    logger.debug(f" t_prm:      start_t={a:10.5f} end_t={b:10.5f}  "
+                 f"t_estimate={t_estimate:10.5f}")
+    logger.debug(f" ht_at_stop: start_t={start_t[1]:10.5f} "
                  f"end_t={end_t[1]:10.5f}")
 
     try:
-        fct_plus_args = fct, args
         t_prm, rr, results = find_t_prm_on_interval(opm, stop_idx, a, b, 
                                                     t_estimate, fld, wvl,
                                                     fct_plus_args)
