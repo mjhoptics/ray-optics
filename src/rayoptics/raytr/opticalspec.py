@@ -270,13 +270,14 @@ class OpticalSpecs:
             src = kwargs.get('src_model', None)
             stop = sm.stop_surface
             wvl = self.spectral_region.central_wvl
+            foc = self['focus'].get_focus()
             parax_pkg = compute_first_order(opm, stop, wvl, src_model=src)
             opm['analysis_results']['parax_data'] = parax_pkg
 
             if self.do_aiming:
                 for i, fld in enumerate(self.field_of_view.fields):
                     try:
-                        fld.aim_info = aim_chief_ray(opm, fld, wvl)
+                        chief_ray_pkg = get_chief_ray_pkg(opm, fld, wvl, foc)
                     except Exception as terr:
                         msg = f"OpticalSpecs aim_chief_ray failure at field {i}"
                         logger.info(msg)
