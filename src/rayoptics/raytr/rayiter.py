@@ -821,7 +821,24 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
                         t_prm = t_targ_0.t_prm
                         direction = 'reverse'
                         end_t, start_t = start_t, end_t
-            
+            if successes == 2:
+                dir = np.sign(del_t)
+                logger.debug(" found an opening, try find_t_prm_unbounded")
+                try:
+                    t_prm, rr, results = find_t_prm_unbounded(opm, stop_idx, 
+                                                              end_t[0], dir,
+                                                              fct_plus_args)
+                except (IndexError, ValueError, terr.TraceError):
+                    pass
+                else:
+                    final_coord = rr.pkg.ray[stop_idx][mc.p]
+                    ht_at_stop = final_coord[mc.y]
+                    if abs(ht_at_stop - t_target) < 5e-6:
+                        logger.info(f"fld: *quick* {fld.yv:3.1f}:   "
+                                    f"{t_prm=:8.4f}  {ht_at_stop=:10.2e}")
+                        t_targ_0.t_prm = t_prm
+                        return t_targ_0, rr
+
         else:
             logger.debug(f"  ray failed at t_prm={t_prm:10.5f}, "
                          f"{type(rr.err).__name__} at surf {rr.err.surf}")
@@ -1055,6 +1072,80 @@ def find_t_prm_on_interval(opt_model, stop_idx, start_t, end_t, t_estimate,
 
         else:  # floating stop surface - use entrance pupil for aiming
             t_prm = 0.
+
+    logger.debug(f'  {results.method} converged: {results.converged},  '
+                 f'# fct evals={results.function_calls}  msg: "{results.flag}"')
+    
+    return t_prm, rr, results
+
+
+def find_t_prm_unbounded(opt_model, stop_idx, t_estimate, dir, 
+                         fct_plus_args, **kwargs):
+    """ iterates a ray to [0, 0] on interface stop_ifc, returning aim info
+    
+    This function finds the entrance pupil location, t_prm, inside a range of pupil locations. The rays in the interval must be trace without throwing TraceError exceptions (ignoring aperture clipping).
+
+    Args:
+
+        opt_model:  input OpticalModel
+        stop_idx:   index of the aperture stop interface
+        t_estimate: estimate of pupil location. this estimate must support 
+                    a raytrace up to stop_ifc
+        dir:        direction of search, +1 or -1
+        fld:        field point
+        wvl:        wavelength of raytrace (nm)
+
+    Returns z distance from 1st interface to the entrance pupil.
+
+    If stop_ifc is None, i.e. a floating stop surface, returns paraxial 
+    entrance pupil.
+
+    If the iteration fails, a TraceError will be raised
+    """
+    rr: RayResult = RayResult(None, None)
+    fct_cache = {}
+    def eval_param(t_prm, *args):
+        nonlocal rr, t_target
+        final_coord, rr = fct(t_prm, *args)
+        ht_at_stop = final_coord[1] - t_target
+        fct_cache[t_prm] = ht_at_stop, final_coord, rr
+        logger.debug(f"  ray passed at t_prm={t_prm:10.5f},  "
+                     f"{ht_at_stop=:9.3g}   (find_t_prm_unbounded)")
+        return ht_at_stop
+
+    fct, args = fct_plus_args
+
+    fod = opt_model['analysis_results']['parax_data'].fod
+    t_prm = t_estimate
+    t_target = 0.  # chief ray -> center of stop surface
+    results = None
+
+    start_coords = np.array([0., 0.])
+
+    logging.captureWarnings(True)
+    try:
+        # set `x1` so that search goes inward from the edge.
+        # see case #2 of issue #225
+        eps = 1e-4
+        p1 = t_prm * (1 + dir * eps)
+        t_prm, results = secant_brentq(eval_param, t_prm, x1=p1, args=args, 
+                                       tol=1e-7, rtol=5e-6,
+                                       disp=False, full_output=True)
+    except RuntimeError as rte:
+        # if we come here, set start_r to a RuntimeResults object
+        print(f"rayiter.find_t_prm_unbounded {rte=}")
+    except terr.TraceError as rt_err:
+        logger.debug(f"  {type(rt_err).__name__}: surf={rt_err.surf}    ")
+
+    min_ht_at_stop = rr.pkg.ray[stop_idx][mc.p][mc.y]
+    for t_p, (ht_at_stop, final_coord, rres) in fct_cache.items():
+        if abs(ht_at_stop) < abs(min_ht_at_stop):
+            min_ht_at_stop = ht_at_stop
+            t_prm = t_p
+            rr = rres
+
+    if abs(min_ht_at_stop - t_target) < 5e-6:
+        results.converged = True
 
     logger.debug(f'  {results.method} converged: {results.converged},  '
                  f'# fct evals={results.function_calls}  msg: "{results.flag}"')
