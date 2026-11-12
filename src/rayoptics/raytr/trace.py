@@ -10,6 +10,7 @@
 
 import itertools
 import logging
+from tracemalloc import stop
 import warnings
 import math
 import numpy as np
@@ -19,12 +20,12 @@ import pandas as pd
 
 from . import raytrace as rt
 from . import RayPkg, RaySeg, RayResult
-from .waveabr import (wave_abr_full_calc, calculate_reference_sphere, 
-                      transfer_to_exit_pupil)
-from .wideangle import find_real_enp, enp_z_coordinate
-from rayoptics.raytr import rayiter
+
+from . import waveabr
+from . import wideangle
+from . import rayiter
+from .traceerror import TraceError
 from rayoptics.optical import model_constants as mc
-from .traceerror import TraceError, TraceMissedSurfaceError, TraceTIRError
 from rayoptics.util.misc_math import normalize
 
 logger = logging.getLogger(__name__)
@@ -422,20 +423,20 @@ def trace_with_opd(opt_model, pupil, fld, wvl, foc, **kwargs):
     chief_ray_pkg = get_chief_ray_pkg(opt_model, fld, wvl, foc)
     image_pt_2d = kwargs.get('image_pt', None)
     image_delta = kwargs.get('image_delta', None)
-    ref_sphere = calculate_reference_sphere(opt_model, fld, wvl, foc,
-                                            chief_ray_pkg,
-                                            image_pt_2d=image_pt_2d,
-                                            image_delta=image_delta)
+    ref_sphere = waveabr.calculate_reference_sphere(opt_model, fld, wvl, foc,
+                                                    chief_ray_pkg,
+                                                    image_pt_2d=image_pt_2d,
+                                                    image_delta=image_delta)
 
-    ray_pkg, ray_err = trace_ray(opt_model, pupil, fld, wvl, **kwargs)
+    ray_result = trace_ray(opt_model, pupil, fld, wvl, **kwargs)
 
     fld.chief_ray = chief_ray_pkg
     fld.ref_sphere = ref_sphere
 
     fod = opt_model['analysis_results']['parax_data'].fod
-    opd = wave_abr_full_calc(fod, fld, wvl, foc, ray_pkg,
-                             chief_ray_pkg, ref_sphere)
-    ray, ray_op, wvl = ray_pkg
+    opd = waveabr.wave_abr_full_calc(fod, fld, wvl, foc, ray_result.pkg,
+                                     chief_ray_pkg, ref_sphere)
+    ray, ray_op, wvl = ray_result.pkg
     return ray, ray_op, wvl, opd
 
 
@@ -529,9 +530,10 @@ def trace_chief_ray(opt_model, fld, wvl, foc):
 
     # cr_exp_pt: E upper bar prime: pupil center for pencils from Q
     # cr_exp_pt, cr_b4_dir, cr_exp_dist
-    cr_exp_seg = transfer_to_exit_pupil(opt_model.seq_model.ifcs[-2],
-                                        (cr.ray[-2][mc.p],
-                                         cr.ray[-2][mc.d]), fod.exp_dist)
+    cr_exp_seg = waveabr.transfer_to_exit_pupil(opt_model.seq_model.ifcs[-2],
+                                                (cr.ray[-2][mc.p],
+                                                 cr.ray[-2][mc.d]), 
+                                                fod.exp_dist)
     return cr, cr_exp_seg
 
 
@@ -618,10 +620,10 @@ def setup_pupil_coords(opt_model, fld, wvl, foc,
     """
     chief_ray_pkg = get_chief_ray_pkg(opt_model, fld, wvl, foc)
     image_pt_2d = None if image_pt is None else image_pt[:2]
-    ref_sphere = calculate_reference_sphere(opt_model, fld, wvl, foc,
-                                            chief_ray_pkg,
-                                            image_pt_2d=image_pt_2d,
-                                            image_delta=image_delta)
+    ref_sphere = waveabr.calculate_reference_sphere(opt_model, fld, wvl, foc,
+                                                    chief_ray_pkg,
+                                                    image_pt_2d=image_pt_2d,
+                                                    image_delta=image_delta)
     return ref_sphere, chief_ray_pkg
 
 
@@ -641,34 +643,31 @@ def aim_chief_ray(opt_model, fld, wvl=None):
         t_targ = rayiter.AimInfo(np.array([0., 0., fod.enp_dist]))
 
     if not fld.y == 0 and not fld.x == 0:
-        start_coord, rr = iterate_ray(opt_model, stop_idx, np.array([0., 0.]),
-                                      fld, wvl)
+        start_coord, rr = rayiter.iterate_ray(opt_model, stop_idx, 
+                                              np.array([0., 0.]),
+                                              fld, wvl)
         aim_info = rayiter.AimInfo(np.array([start_coord[0], start_coord[1], 
                                              fod.enp_dist]))
 
     else:
         if (is_wide_angle:=osp['fov'].is_wide_angle):
-            t_targ.xyz_selector = 2
-            del_t = -fod.enp_dist/16
-            eval_pkg = (rayiter.enp_z_coordinate, 
-                        (seq_model, stop_idx, d0, fod.obj_dist, wvl), 
-                        (t_targ, del_t)
-                        )
+            aim_info, rr = wideangle.find_real_z_enp(opt_model, stop_idx, fld, wvl)
+
         else:
             if fld.y == 0 and not fld.x == 0:
                 t_targ.xyz_selector = 0
             if osp.conjugate_type() == 'infinite':
-                del_t = 0.125 * d0[1]/d0[2]
+                obliquity_factor = 1 if (tan12:=abs(d0[1]/d0[2])) < 1 else tan12
+                del_t = 0.125 * fod.enp_radius * obliquity_factor
             else:
-                del_t = 0.125 * fod.enp_radius
+                del_t = 0.125 * d0[1]/d0[2]
             obj2enp_dist = fod.obj_dist + fod.enp_dist
             eval_pkg = (rayiter.surface_coordinate_1d, 
                         (seq_model, stop_idx, t_targ.xyz_selector, pt0, obj2enp_dist, wvl, (not is_wide_angle)), 
                         (t_targ, del_t)
                         )
-
-        aim_info, rr = rayiter.find_real_enp(opt_model, stop_idx, fld, wvl, 
-                                            eval_pkg, check_direction=True)
+            aim_info, rr = rayiter.find_real_enp(opt_model, stop_idx, fld, wvl, 
+                                                 eval_pkg, check_direction=True)
 
     return aim_info
 
@@ -681,7 +680,7 @@ def aim_chief_ray_orig(opt_model, fld, wvl=None):
         wvl = seq_model.central_wavelength()
     stop = seq_model.stop_surface
     if osp['fov'].is_wide_angle:
-        aim_info, rr = find_real_enp(opt_model, stop, fld, wvl)
+        aim_info, rr = wideangle.find_real_z_enp(opt_model, stop, fld, wvl)
 
     else:
         aim_info, cr_ray = iterate_ray(opt_model, stop, np.array([0., 0.]),

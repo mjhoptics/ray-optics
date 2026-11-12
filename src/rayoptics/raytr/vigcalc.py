@@ -20,6 +20,7 @@ import rayoptics.optical.model_constants as mc
 
 from rayoptics.raytr import trace, RayPkg, RaySeg
 from rayoptics.raytr import traceerror as terr
+from rayoptics.raytr import rayiter
 from rayoptics.raytr import wideangle
 from rayoptics.parax import etendue
 
@@ -142,8 +143,8 @@ def set_pupil(opm, use_parax=False):
     # iterate the on-axis marginal ray thru the edge of the stop.
     fld_0, cwl, foc = osp.lookup_fld_wvl_focus(0)
     stop_radius = sm.ifcs[idx_stop].surface_od()
-    start_coords = iterate_pupil_ray(opm, sm.stop_surface, 1, 1.0, 
-                                     stop_radius, fld_0, cwl)
+    start_coords = rayiter.iterate_pupil_ray(opm, sm.stop_surface, 1, 1.0, 
+                                             stop_radius, fld_0, cwl)
     
     logger.debug(f"set_pupil edge of stop coords: {start_coords[0]:8.4f} "
                  f"{start_coords[1]:8.4f}")
@@ -348,8 +349,8 @@ def calc_vignetted_ray(opm, xy, start_dir, fld, wvl, max_iter_count=50):
 
                 logger.debug(f" B {xy_str[xy]} = {rel_p1[xy]:10.6f}:   "
                              f"blocked at {indx}. target={r_target[xy]:9.6f}")
-                rel_p1 = iterate_pupil_ray(opm, indx, xy, rel_p1[xy], 
-                                           r_target[xy], fld, wvl)
+                rel_p1 = rayiter.iterate_pupil_ray(opm, indx, xy, rel_p1[xy], 
+                                                   r_target[xy], fld, wvl)
                 still_iterating = True
                 clip_indx = indx
         else:  # ray successfully traced.
@@ -372,8 +373,9 @@ def calc_vignetted_ray(opm, xy, start_dir, fld, wvl, max_iter_count=50):
                     logger.debug(f" D {xy_str[xy]} = {rel_p1[xy]:10.6f}:   "
                                  f"passed first time, iterate to edge of stop, "
                                  f"ifcs[{stop_indx}]")
-                    rel_p1 = iterate_pupil_ray(opm, indx, xy, rel_p1[xy], 
-                                               r_target[xy], fld, wvl)
+                    rel_p1 = rayiter.iterate_pupil_ray(opm, indx, xy, 
+                                                       rel_p1[xy], 
+                                                       r_target[xy], fld, wvl)
                     still_iterating = True
                     clip_indx = indx
                 else: # floating stop, exit
@@ -434,83 +436,3 @@ def calc_vignetted_ray_by_bisection(opm, xy, start_dir, fld, wvl,
     vig = 1.0 - (rel_p1[xy]/start_dir[xy])
     logger.debug(f"   {vig=:7.4f}, {clip_indx=}")
     return vig, clip_indx, ray_pkg
-
-
-def iterate_pupil_ray(opt_model, indx, xy, start_r0, r_target, 
-                      fld, wvl, **kwargs):
-    """ iterates a ray to r_target on interface indx, returns aim points on
-    the paraxial entrance pupil plane
-
-    If indx is None, i.e. a floating stop surface, returns r_target.
-
-    If the iteration fails, a :class:`~.traceerror.TraceError` will be raised
-
-    Args:
-        opm: :class:`~.OpticalModel` instance
-        indx: index of interface whose edge is the iteration target
-        xy: 0 or 1 depending on x or y axis as the pupil direction
-        start_r0: iteration starting point
-        r_target: clear aperture radius that is the iteration target.
-        fld: :class:`~.Field` point for wave aberration calculation
-        wvl: wavelength of ray (nm)
-
-    Returns:
-        start_coords: pupil coordinates for ray thru r_target on ifc indx.
-
-    """
-
-    def r_pupil_coordinate(xy_coord, *args):
-        opt_model, indx, xy, fld, wvl, r_target = args
-
-        rel_p1 = np.array([0., 0.])
-        rel_p1[xy] = xy_coord
-        try:
-            ray_pkg = trace.trace_base(opt_model, rel_p1, fld, wvl, 
-                                       apply_vignetting=False, 
-                                       check_apertures=False)
-        except terr.TraceError as ray_error:
-            ray_pkg = ray_error.ray_pkg
-            if isinstance(ray_error, terr.TraceMissedSurfaceError):
-                # no surface intersection, so no ray data at indx
-                if ray_error.surf <= indx:
-                    ray_error.rel_p1 = rel_p1
-                    raise ray_error
-            else:
-                if ray_error.surf < indx:
-                    ray_error.rel_p1 = rel_p1
-                    raise ray_error
-
-        # compute the radial distance to the intersection point
-        p = ray_pkg[mc.ray][indx][mc.p]
-        r_ray = copysign(sqrt(p[0]**2 + p[1]**2), r_target)
-        delta = r_ray - r_target
-        logger.debug(f"  {xy_coord=:8.5f}   {r_ray=:8.5f}    "
-                     f"delta={delta:9.2g}")
-        return delta
-
-    start_coords = np.array([0., 0.])
-    if indx is not None:
-        logging.captureWarnings(True)
-        try:
-            # set `x1` so that search goes inward from the edge.
-            # see case #2 of issue #225
-            eps = 1e-4
-            p1 = start_r0 * (1 - eps)
-            start_r, results = newton(r_pupil_coordinate, start_r0, x1=p1,
-                                      args=(opt_model, indx, xy,
-                                            fld, wvl, r_target), 
-                                      tol=1e-6, disp=False, full_output=True)
-        except RuntimeError as rte:
-            # if we come here, set start_r to a RuntimeResults object
-            start_r = results.root
-            print(f"vigcalc.iterate_pupil_ray {rte=}")
-        except terr.TraceError as rt_err:
-            logger.debug(f"  {type(rt_err).__name__}: surf={rt_err.surf}    "
-                         f"rel_p1={rt_err.rel_p1[xy]=:8.5f}   ")
-            start_r = 0.9*rt_err.rel_p1[xy]
-        start_coords[xy] = start_r
-
-    else:  # floating stop surface - use entrance pupil for aiming
-        start_coords[xy] = r_target
-
-    return start_coords
