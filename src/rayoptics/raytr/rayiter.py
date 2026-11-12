@@ -127,21 +127,13 @@ def iterate_ray(opt_model, ifcx, xy_target, fld, wvl, **kwargs):
         if not_wa and dir0[2] * seq_model.z_dir[0] < 0:
             dir0 = -dir0
 
-        try:
-            ray_pkg = RayPkg(*rt.trace(seq_model, pt0, dir0, wvl))
-
-        except terr.TraceError as ray_error:
-            logger.debug(f'ray_error: "{type(ray_error).__name__}", '
-                        f'{ray_error.surf=}')
-            ray_pkg = RayPkg(*ray_error.ray_pkg)
-            rr = RayResult(ray_pkg, ray_error)
-            final_coord = np.array([0., 0., 0.])
-            if ray_error.surf < ifcx:
-                raise ray_error
- 
+        rr = trace_ray_skeleton(rt.trace, seq_model, pt0, dir0, wvl)
+        if rr.err is None:
+            final_coord = rr.pkg.ray[ifcx][mc.p]
         else:
-            rr = RayResult(ray_pkg, None)
-            final_coord = ray_pkg.ray[ifcx][mc.p]
+            if rr.err.surf < ifcx:
+                raise rr.err
+            final_coord = np.array([0., 0., 0.])
 
         y_ray = final_coord[1]
         return y_ray - y_target
@@ -153,19 +145,15 @@ def iterate_ray(opt_model, ifcx, xy_target, fld, wvl, **kwargs):
         dir0 = normalize(pt1 - pt0)
         if not_wa and dir0[2] * seq_model.z_dir[0] < 0:
             dir0 = -dir0
-        
-        try:
-            ray_pkg = RayPkg(*rt.trace(seq_model, pt0, dir0, wvl))
-            
-        except terr.TraceError as ray_error:
-            ray_pkg = RayPkg(*ray_error.ray_pkg)
-            rr = RayResult(ray_pkg, ray_error)
-            final_coord = np.array([0., 0., 0.])
-            if ray_error.surf < ifcx:
-                raise ray_error
+
+        rr = trace_ray_skeleton(rt.trace, seq_model, pt0, dir0, wvl)
+        if rr.err is None:
+            final_coord = rr.pkg.ray[ifcx][mc.p]
         else:
-            rr = RayResult(ray_pkg, None)
-            final_coord = ray_pkg.ray[ifcx][mc.p]
+            if rr.err.surf < ifcx:
+                raise rr.err
+            final_coord = np.array([0., 0., 0.])
+        
         xy_ray = np.array([final_coord[0], final_coord[1]])
         return xy_ray - target
 
@@ -233,21 +221,13 @@ def iterate_ray_raw(pthlist, ifcx, xy_target, pt0, d0,
         if not_wa and dir0[2] * pthlist[0][mc.Zdir] < 0:
             dir0 = -dir0
 
-        try:
-            ray_pkg = RayPkg(*rt.trace_raw(iter(pthlist), pt0, dir0, wvl))
-
-        except terr.TraceError as ray_error:
-            logger.debug(f'ray_error: "{type(ray_error).__name__}", '
-                        f'{ray_error.surf=}')
-            ray_pkg = RayPkg(*ray_error.ray_pkg)
-            rr = RayResult(ray_pkg, ray_error)
-            final_coord = np.array([0., 0., 0.])
-            if ray_error.surf < ifcx:
-                raise ray_error
- 
+        rr = trace_ray_skeleton(rt.trace_raw, (iter(pthlist), pt0, dir0, wvl))
+        if rr.err is None:
+            final_coord = rr.pkg.ray[ifcx][mc.p]
         else:
-            rr = RayResult(ray_pkg, None)
-            final_coord = ray_pkg.ray[ifcx][mc.p]
+            final_coord = np.array([0., 0., 0.])
+            if rr.err.surf < ifcx:
+                raise rr.err
 
         y_ray = final_coord[1]
         return y_ray - y_target
@@ -259,19 +239,15 @@ def iterate_ray_raw(pthlist, ifcx, xy_target, pt0, d0,
         dir0 = normalize(pt1 - pt0)
         if not_wa and dir0[2] * pthlist[0][mc.Zdir] < 0:
             dir0 = -dir0
-        
-        try:
-            ray_pkg = RayPkg(*rt.trace_raw(iter(pthlist), pt0, dir0, wvl))
-            
-        except terr.TraceError as ray_error:
-            ray_pkg = RayPkg(*ray_error.ray_pkg)
-            rr = RayResult(ray_pkg, ray_error)
-            final_coord = np.array([0., 0., 0.])
-            if ray_error.surf < ifcx:
-                raise ray_error
+
+        rr = trace_ray_skeleton(rt.trace_raw, (iter(pthlist), pt0, dir0, wvl))
+        if rr.err is None:
+            final_coord = rr.pkg.ray[ifcx][mc.p]
         else:
-            rr = RayResult(ray_pkg, None)
-            final_coord = ray_pkg.ray[ifcx][mc.p]
+            final_coord = np.array([0., 0., 0.])
+            if rr.err.surf < ifcx:
+                raise rr.err
+
         xy_ray = np.array([final_coord[0], final_coord[1]])
         return xy_ray - target
 
@@ -578,24 +554,23 @@ def iterate_pupil_ray(opt_model, indx, xy, start_r0, r_target,
 
         rel_p1: Vec2d = np.array([0., 0.])
         rel_p1[xy] = xy_coord
-        try:
-            ray_pkg = trace.trace_base(opt_model, rel_p1, fld, wvl, 
-                                       apply_vignetting=False, 
-                                       check_apertures=False)
-        except terr.TraceError as ray_error:
-            ray_pkg = ray_error.ray_pkg
-            if isinstance(ray_error, terr.TraceMissedSurfaceError):
+
+        rr = trace_ray_skeleton(trace.trace_base, opt_model, rel_p1, fld, wvl, 
+                                apply_vignetting=False, check_apertures=False)
+        if rr.err is not None:
+            ray_pkg = rr.err.ray_pkg
+            if isinstance(rr.err, terr.TraceMissedSurfaceError):
                 # no surface intersection, so no ray data at indx
-                if ray_error.surf <= indx:
-                    ray_error.rel_p1 = rel_p1
-                    raise ray_error
+                if rr.err.surf <= indx:
+                    rr.err.rel_p1 = rel_p1
+                    raise rr.err
             else:
-                if ray_error.surf < indx:
-                    ray_error.rel_p1 = rel_p1
-                    raise ray_error
+                if rr.err.surf < indx:
+                    rr.err.rel_p1 = rel_p1
+                    raise rr.err
 
         # compute the radial distance to the intersection point
-        p = ray_pkg[mc.ray][indx][mc.p]
+        p = rr.pkg[mc.ray][indx][mc.p]
         r_ray = copysign(sqrt(p[0]**2 + p[1]**2), r_target)
         delta = r_ray - r_target
         logger.debug(f"  {xy_coord=:8.5f}   {r_ray=:8.5f}    "
@@ -642,27 +617,24 @@ def r_pupil_coordinate(xy_coord, *args):
 
     rel_p1: Vec2d = np.array([0., 0.])
     rel_p1[xy] = xy_coord
-    try:
-        ray_pkg = trace.trace_base(opt_model, rel_p1, fld, wvl, 
-                                    apply_vignetting=False, 
-                                    check_apertures=False)
-    except terr.TraceError as ray_error:
-        ray_pkg = ray_error.ray_pkg
-        if isinstance(ray_error, terr.TraceMissedSurfaceError):
+    rr = trace_ray_skeleton(trace.trace_base, opt_model, rel_p1, fld, wvl, 
+                            apply_vignetting=False, check_apertures=False)
+    if rr.err is not None:
+        ray_pkg = rr.err.ray_pkg
+        if isinstance(rr.err, terr.TraceMissedSurfaceError):
             # no surface intersection, so no ray data at ifcx
-            if ray_error.surf <= ifcx:
-                ray_error.rel_p1 = rel_p1
-                raise ray_error
+            if rr.err.surf <= ifcx:
+                rr.err.rel_p1 = rel_p1
+                raise rr.err
         else:
-            if ray_error.surf < ifcx:
-                ray_error.rel_p1 = rel_p1
-                raise ray_error
+            if rr.err.surf < ifcx:
+                rr.err.rel_p1 = rel_p1
+                raise rr.err
     else:
-        rr = RayResult(ray_pkg, None)
-        final_coord = ray_pkg.ray[ifcx][mc.p]
+        final_coord = rr.pkg.ray[ifcx][mc.p]
 
         # compute the radial distance to the intersection point
-        p = ray_pkg[mc.ray][ifcx][mc.p]
+        p = rr.pkg.ray[ifcx][mc.p]
         r_ray = copysign(sqrt(p[0]**2 + p[1]**2), r_target)
         delta = r_ray - r_target
         logger.debug(f"  {xy_coord=:8.5f}   {r_ray=:8.5f}    "
@@ -690,22 +662,11 @@ def enp_z_coordinate(z_enp, *args):
     rot_mat = rot_v1_into_v2(np.array([0., 0., 1.]), dir0)
     pt0 = np.matmul(rot_mat, -pt1) + pt1
 
-    try:
-        ray_pkg = RayPkg(*rt.trace(seq_model, pt0, dir0, wvl, 
-                                   intersect_obj=False))
-
-    except terr.TraceError as ray_error:
-        # print(f'  ray_error: "{type(ray_error).__name__}", '
-        #              f'{ray_error.surf=}')
-        logger.debug(f'   ray_error: "{type(ray_error).__name__}", '
-                     f'{ray_error.surf=}')
-        ray_pkg = RayPkg(*ray_error.ray_pkg)
-        rr = RayResult(ray_pkg, ray_error)
-        final_coord = np.array([0., 0., 0.])
-
+    rr = trace_ray_skeleton(rt.trace, seq_model, pt0, dir0, wvl)
+    if rr.err is None:
+        final_coord = rr.pkg.ray[ifcx][mc.p]
     else:
-        rr = RayResult(ray_pkg, None)
-        final_coord = ray_pkg.ray[ifcx][mc.p]
+        final_coord = np.array([0., 0., 0.])
 
     return final_coord, rr
 
@@ -720,25 +681,17 @@ def surface_coordinate_1d(y1, *args):
     if not_wa and dir0[2] * seq_model.z_dir[0] < 0:
         dir0 = -dir0
 
-    try:
-        ray_pkg = RayPkg(*rt.trace(seq_model, pt0, dir0, wvl))
-
-    except terr.TraceError as ray_error:
-        logger.debug(f'ray_error: "{type(ray_error).__name__}", '
-                    f'{ray_error.surf=}')
-        ray_pkg = RayPkg(*ray_error.ray_pkg)
-        rr = RayResult(ray_pkg, ray_error)
-        final_coord = np.array([0., 0., 0.])
-
+    rr = trace_ray_skeleton(rt.trace, seq_model, pt0, dir0, wvl)
+    if rr.err is None:
+        final_coord = rr.pkg.ray[ifcx][mc.p]
     else:
-        rr = RayResult(ray_pkg, None)
-        final_coord = ray_pkg.ray[ifcx][mc.p]
+        final_coord = np.array([0., 0., 0.])
 
     return final_coord, rr
 
 
 def surface_coordinate_2d(coord, *args):
-    seq_model, ifcx, pt0, dist, wvl, not_wa = args
+    seq_model, ifcx, xy, pt0, dist, wvl, not_wa = args
     pt1 = np.array([coord[0], coord[1], dist])
     dir0 = normalize(pt1 - pt0)
     if not_wa and dir0[2] * seq_model.z_dir[0] < 0:
@@ -757,6 +710,20 @@ def surface_coordinate_2d(coord, *args):
         rr = RayResult(ray_pkg, None)
         final_coord = ray_pkg.ray[ifcx][mc.p]
     return final_coord, rr
+
+
+def trace_ray_skeleton(rt_funct, *trace_args, **trace_kwargs):
+    try:
+        ray_pkg = RayPkg(*rt_funct(*trace_args, **trace_kwargs))
+
+    except terr.TraceError as ray_error:
+        logger.debug(f'   -> ray_error: "{type(ray_error).__name__}", '
+                     f'{ray_error.surf=}')
+        ray_pkg = RayPkg(*ray_error.ray_pkg)
+        rr = RayResult(ray_pkg, ray_error)
+    else:
+        rr = RayResult(ray_pkg, None)
+    return rr
 
 
 def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
