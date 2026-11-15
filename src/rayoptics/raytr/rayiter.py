@@ -293,139 +293,6 @@ def iterate_ray_raw(pthlist, ifcx, xy_target, pt0, d0,
     return start_coords, rr
 
 
-def calc_vignetted_ray(opm, xy, start_dir, fld, wvl, max_iter_count=50):
-    """ Find the limiting aperture and return the vignetting factor. 
-
-    Args:
-        opm: :class:`~.OpticalModel` instance
-        xy: 0 or 1 depending on x or y axis as the pupil direction
-        start_dir: the unit length starting pupil coordinates, e.g [1., 0.]. 
-                   This establishes the radial direction of the ray iteration.
-        fld: :class:`~.Field` point for wave aberration calculation
-        wvl: wavelength of ray (nm)
-        max_iter_count: fail-safe limit on aperture search
-
-    Returns:
-        (**vig**, **clip_indx**, **ray_pkg**)
-
-        - **vig** - vignetting factor
-        - **clip_indx** - the index of the limiting interface
-        - **ray_pkg** - the vignetting-limited ray
- 
-    """
-    def r_pupil_coordinate(xy_coord, *args):
-        opt_model, indx, xy, fld, wvl, r_target = args
-
-        rel_p1 = np.array([0., 0.])
-        rel_p1[xy] = xy_coord
-        try:
-            ray_pkg = trace.trace_base(opt_model, rel_p1, fld, wvl, 
-                                        apply_vignetting=False, 
-                                        check_apertures=False)
-        except terr.TraceError as ray_error:
-            ray_pkg = ray_error.ray_pkg
-            # Check if the ray error occured at or before the indx surface.
-            # if the error is at or following indx, drop thru
-            if isinstance(ray_error, terr.TraceMissedSurfaceError):
-                # no surface intersection, so no ray data at indx
-                if ray_error.surf <= indx:
-                    return None
-            else:  # other ray trace error exceptions
-                if ray_error.surf < indx:
-                    return None
-
-        # compute the radial distance to the intersection point
-        p = ray_pkg[mc.ray][indx][mc.p]
-        r_ray = copysign(sqrt(p[0]**2 + p[1]**2), r_target)
-        delta = r_ray - r_target
-        logger.debug(f"  {xy_coord=:8.5f}   {r_ray=:8.5f}    "
-                     f"delta={delta:9.2g}")
-        return delta
-    
-    logger.debug(f"fld={fld.yf:5.2f}, [{start_dir[0]:5.2f}, "
-                 f"{start_dir[1]:5.2f}]")
-    rel_p1 = np.array(start_dir)
-    sm = opm['sm']
-    still_iterating = True
-    clip_indx = None
-    iter_count = 0  # safe guard against runaway iteration
-    while still_iterating and iter_count<max_iter_count:
-        iter_count += 1
-        try:
-            ray_pkg = trace.trace_base(opm, rel_p1, fld, wvl, 
-                                       apply_vignetting=False, 
-                                       check_apertures=True,
-                                       pt_inside_fuzz=1e-4)
-
-        except terr.TraceError as ray_error:
-            ray_pkg = RayPkg(*ray_error.ray_pkg)
-            indx = ray_error.surf
-            if indx == clip_indx:
-                r_target = sm.ifcs[clip_indx].edge_pt_target(start_dir)
-                try:
-                    p = ray_pkg[mc.ray][clip_indx][mc.p]
-                except IndexError:
-                    logger.debug(f" A {xy_str[xy]} = {rel_p1[xy]:10.6f}:   "
-                                 f"index error at {clip_indx=}, exiting")
-                else:
-                    r_ray = copysign(sqrt(p[0]**2 + p[1]**2), r_target[xy])
-                    r_error = r_ray - r_target[xy]
-                    logger.debug(f" A {xy_str[xy]} = {rel_p1[xy]:10.6f}:   "
-                                f"blocked at {clip_indx}, del={r_error:8.1e}, "
-                                "exiting")
-                still_iterating = False
-            else:
-                r_target = sm.ifcs[indx].edge_pt_target(start_dir)
-                # If we miss a surface, use bisection to bracket the edge. 
-                # Use the result to start the newton iteration to quickly 
-                # find the edge.
-                if (isinstance(ray_error, terr.TraceMissedSurfaceError)):
-                    logger.debug(f" Missed surface {indx}, use bisection to find edge")
-                    args = opm, indx, xy, fld, wvl, r_target[xy]
-                    rel_ht, real_ht = find_edge(r_pupil_coordinate, 
-                                                0., rel_p1[xy], 
-                                                *args)
-                    rel_p1[xy] = rel_ht
-
-                logger.debug(f" B {xy_str[xy]} = {rel_p1[xy]:10.6f}:   "
-                             f"blocked at {indx}. target={r_target[xy]:9.6f}")
-                rel_p1 = iterate_pupil_ray(opm, indx, xy, rel_p1[xy], 
-                                           r_target[xy], fld, wvl)
-                still_iterating = True
-                clip_indx = indx
-        else:  # ray successfully traced.
-            if clip_indx is not None:
-                # fall through and exit
-                r_target = sm.ifcs[clip_indx].edge_pt_target(start_dir)
-                p = ray_pkg[mc.ray][clip_indx][mc.p]
-                r_ray = copysign(sqrt(p[0]**2 + p[1]**2), r_target[xy])
-                r_error = r_ray - r_target[xy]
-                logger.debug(f" C {xy_str[xy]} = {rel_p1[xy]:10.6f}:   "
-                             f"blocked at {clip_indx}, del={r_error:8.1e}, "
-                             "exiting")
-                still_iterating = False
-            else: # this is the first time through
-                # iterate to find the ray that goes through the edge
-                # of the stop surface
-                indx = stop_indx = sm.stop_surface
-                if stop_indx is not None:
-                    r_target = sm.ifcs[stop_indx].edge_pt_target(start_dir)
-                    logger.debug(f" D {xy_str[xy]} = {rel_p1[xy]:10.6f}:   "
-                                 f"passed first time, iterate to edge of stop, "
-                                 f"ifcs[{stop_indx}]")
-                    rel_p1 = iterate_pupil_ray(opm, indx, xy, rel_p1[xy], 
-                                               r_target[xy], fld, wvl)
-                    still_iterating = True
-                    clip_indx = indx
-                else: # floating stop, exit
-                    still_iterating = False
-
-    vig = 1.0 - (rel_p1[xy]/start_dir[xy])
-    logger.info(f" ray: ({start_dir[0]:2.0f}, {start_dir[1]:2.0f}), "
-                f"vig={vig:8.4f}, limited at ifcs[{clip_indx}]")
-    return vig, clip_indx, ray_pkg
-
-
 def secant_brentq(func, x0, args=(), tol=1.48e-8, maxiter=50,
                   x1=None, rtol=0.0,
                   full_output=False, disp=True):
@@ -759,6 +626,10 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
                          f"for {t_prm=:10.5f}")
             return None
 
+    def log_status(fov, fld, dir0, t_prm, ht_at_stop):
+        logger.info(f"fld: ({fov.key[0]}, {fov.key[1]}) {fld.yv:5.1f}:   "
+                    f"{dir0[1]=:8.4f}   {t_prm=:8.4f}  {ht_at_stop=:10.2e}")
+
     fct, args, (t_targ_0, del_t) = eval_pkg
     fct_plus_args = fct, args
     
@@ -769,15 +640,15 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
     fod = opm['ar']['parax_data'].fod
 
     pt0, dir0 = osp.obj_coords(fld)
-    logger.info(f"{fov.key[0]}, {fov.key[1]} {fld.yv}:   "
-                f"obj dir sine={dir0[1]:8.4f}")
 
     # filter on-axis chief ray if it goes thru the stop center. 
     # t_prm is the paraxial result in that case.
     if dir0[2] == 1:  # axial chief ray
         final_coord, rr = fct(t_targ_0.t_prm, *args)
         if final_coord[mc.y] == 0.:
-            logger.info(f"  axial chief {t_targ_0.t_prm=:8.4f}  {rr.err is None}")
+            logger.debug(f"  axial chief ray, t_prm={t_targ_0.t_prm:8.4f}  "
+                         f"ray failure: {not rr.err is None}")
+            log_status(fov, fld, dir0, t_targ_0.t_prm, final_coord[mc.y])
             return t_targ_0, rr
 
     start_t = None
@@ -804,6 +675,7 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
 
             if abs(ht_at_stop - t_target) < 5e-6:
                 t_targ_0.t_prm = t_prm
+                log_status(fov, fld, dir0, t_prm, ht_at_stop)
                 return t_targ_0, rr
 
             if start_t is None:
@@ -841,6 +713,7 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
                         logger.info(f"fld: *quick* {fld.yv:3.1f}:   "
                                     f"{t_prm=:8.4f}  {ht_at_stop=:10.2e}")
                         t_targ_0.t_prm = t_prm
+                        log_status(fov, fld, dir0, t_prm, ht_at_stop)
                         return t_targ_0, rr
 
         else:
@@ -873,6 +746,7 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
         trial += 1
 
     if start_t is None or end_t is None:
+        logger.info(f"fld: ({fov.key[0]}, {fov.key[1]}) {fld.yv:3.1f}: failed")
         return None, rr
     t_prm_a, ht_at_stop_a = start_t
     t_prm_b, ht_at_stop_b = end_t
@@ -896,6 +770,7 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
             logger.debug(f"  sample point {t_prm=:8.4f}  ray passed: "
                          f"{rr.err is None}")
         if start_t is None or end_t is None:
+            log_status(fov, fld, dir0, t_prm_a, ht_at_stop_a)
             return None, rr
         a, b = start_t[0], end_t[0]
 
@@ -951,6 +826,7 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
                     f"{t_prm_edge_b=:8.4f}  {t_prm_cntr=:8.4f}  "
                     f"{ht_at_stop=:10.2e}")
                 t_targ_0.t_prm = t_prm_b
+                log_status(fov, fld, dir0, t_prm_b, ht_at_stop)
                 return t_targ_0, rr
 
     # compute the straightline crossing pt given the interval
@@ -971,12 +847,15 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
                                                     t_estimate, fld, wvl,
                                                     fct_plus_args)
     except (IndexError, ValueError):
+        logger.info(f"fld: ({fov.key[0]}, {fov.key[1]}) {fld.yv:5.1f}: "
+                    "find_t_prm_on_interval failed")
         return None, rr
 
     final_coord = rr.pkg.ray[stop_idx][mc.p]
     ht_at_stop = final_coord[mc.y]
     t_targ_0.t_prm = t_prm
-    logger.info(f"fld: {fld.yv:3.1f}:   {t_prm=:8.4f}  {ht_at_stop=:10.2e}")
+
+    log_status(fov, fld, dir0, t_prm, ht_at_stop)
     return t_targ_0, rr
 
 

@@ -71,16 +71,17 @@ def set_clear_apertures(opt_model: 'OpticalModel',
 
     stop_surf = sm.stop_surface
     if stop_surf is not None and stop_surf in include_list:
-            max_ap = max_aperture_at_surf([rayset[0]], stop_surf)
-            if max_ap is not None:
-                sm.ifcs[stop_surf].set_max_aperture(max_ap)
+        max_ap = max_aperture_at_surf([rayset[0]], stop_surf)
+        if max_ap is not None:
+            sm.ifcs[stop_surf].set_max_aperture(max_ap)
+            logger.info(f"stop aperture (surf {stop_surf}) set to {max_ap:.4f}")
 
     for i in include_list:
         if i != stop_surf:
             max_ap = max_aperture_at_surf(rayset, i)
             if max_ap is not None:
                 sm.ifcs[i].set_max_aperture(max_ap)
-
+                logger.info(f"aperture at surf {i} set to {max_ap:.4f}")
 
 def set_ape(opt_model, avoid_list=None, include_list=None):
     """ From existing fields and vignetting, calculate clear apertures. 
@@ -227,6 +228,9 @@ def set_pupil(opm, use_parax=False):
                   "not stop surface.")
             logger.warning("Axial bundle limited by surface "
                            f"{clipped_ray_err.surf}, not stop surface.")
+            
+    logger.info(f"pupil: ({obj_img_key}, {pupil_spec}) {osp['pupil'].value:.6g}")
+
     if pupil_value_orig != osp['pupil'].value:
         opm.update_model()
         set_vig(opm)
@@ -237,6 +241,8 @@ def calc_vignetting_for_field(opm, fld, wvl, **kwargs):
     vg_kwargs = {}
     if 'max_iter_count' in kwargs:
         vg_kwargs['max_iter_count'] = kwargs.get('max_iter_count')
+    fov = fld.fov
+    logger.info(f"fld: ({fov.key[0]}, {fov.key[1]}) {fld.yv:5.1f} vignetting:")
     pupil_starts = opm['osp']['pupil'].pupil_rays[1:]
     vig_factors = [0.]*4
     for i in range(4):
@@ -342,7 +348,7 @@ def calc_vignetted_ray(opm, xy, start_dir, fld, wvl, max_iter_count=50):
                 if (isinstance(ray_error, terr.TraceMissedSurfaceError)):
                     logger.debug(f" Missed surface {indx}, use bisection to find edge")
                     args = opm, indx, xy, fld, wvl, r_target[xy]
-                    rel_ht, real_ht = wideangle.find_edge(r_pupil_coordinate, 
+                    rel_ht, real_ht = rayiter.find_edge(r_pupil_coordinate, 
                                                           0., rel_p1[xy], 
                                                           *args)
                     rel_p1[xy] = rel_ht
