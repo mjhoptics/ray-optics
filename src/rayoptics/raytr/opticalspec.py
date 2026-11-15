@@ -910,8 +910,10 @@ class FieldSpec:
         return is_wide_angle
 
     def update_model(self, **kwargs):
-        for f in self.fields:
-            f.update()
+        src_model = kwargs.get('src_model', None)
+        if src_model is not self.optical_spec:
+            for f in self.fields:
+                f.update()
 
         # recalculate max_field and relabel fields.
         #  relabeling really assumes the fields are radial, specifically,
