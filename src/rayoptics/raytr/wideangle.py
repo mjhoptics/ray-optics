@@ -108,7 +108,7 @@ def find_real_z_enp(opt_model, stop_idx, fld, wvl):
 
     aim_info, rr = rayiter.find_real_enp(opt_model, stop_idx, fld, wvl, 
                                          eval_pkg, check_direction=True)
-    return aim_info.z_enp, rr
+    return aim_info, rr
 
 
 def find_z_enp(opt_model, stop_idx, z_enp_0, fld, wvl, **kwargs):
@@ -240,7 +240,8 @@ def eval_z_enp_curve(opm, printout=True):
             (p0, d0), z_enp = eval_real_image_ht(opm, fld, cwl)
             img_ht = [fld.xv, fld.yv, 0.]
         elif fov.key == ('object', 'angle'):
-            z_enp, cr_rr = find_real_z_enp(opm, sm.stop_surface, fld, cwl)
+            aim_info, cr_rr = find_real_z_enp(opm, sm.stop_surface, fld, cwl)
+            z_enp = aim_info.z_enp
             cr_ray = cr_rr.pkg.ray
             d0 = cr_ray[0][mc.d]
             img_ht = cr_ray[-1][mc.p]
