@@ -246,7 +246,7 @@ class GlassHandlerBase():
             glist = set()
             for glib in og_glass_libs:
                 for gc in og_glass_libs[glib]:
-                    for gn in gc.keys():
+                    for gn in og_glass_libs[glib][gc].keys():
                         gn_decode = og_util.decode_glass_name(gn)
                         group_num = gn_decode.group_num
                         if inpt_group_num == group_num:
