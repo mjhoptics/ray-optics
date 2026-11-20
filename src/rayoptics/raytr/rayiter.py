@@ -11,6 +11,7 @@ import warnings
 import logging
 from dataclasses import dataclass
 import operator
+from functools import wraps
 
 from rayoptics.coord_geometry_types import V2d, Vec2d, Vec3d, Dir3d
 
@@ -600,6 +601,27 @@ def trace_ray_skeleton(rt_funct, *trace_args, **trace_kwargs):
     return rr
 
 
+def log_results(find_real_enp):
+    """ Decorator to log the results of find_real_enp """
+    @wraps(find_real_enp)
+    def wrapper(opm, stop_idx, fld, wvl, eval_pkg, check_direction):
+        t_targ_0, rr = find_real_enp(opm, stop_idx, fld, wvl, 
+                                     eval_pkg, check_direction)
+        fov = fld.fov
+        if t_targ_0 is None:
+            logger.info(f"fld: ({fov.key[0]}, {fov.key[1]}) {fld.yv:5.1f}:  "
+                        "failed")
+        else:
+            dir0 = rr.pkg.ray[0][mc.d]
+            t_prm = t_targ_0.t_prm
+            ht_at_stop = rr.pkg.ray[stop_idx][mc.p][mc.y]
+            logger.info(f"fld: ({fov.key[0]}, {fov.key[1]}) {fld.yv:5.1f}:   "
+                        f"{dir0[1]=:8.4f}   {t_prm=:8.4f}  {ht_at_stop=:10.2e}")
+        return t_targ_0, rr
+    return wrapper
+
+
+@log_results
 def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
     """ Locate the z center of the real pupil for `fld`, wrt 1st ifc
     
@@ -613,7 +635,7 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
     The outcome is a range, start_t -> end_t, an estimate of where the crossing point is (t_estimate), and a ray iteration (using :func:`~.raytr.wideangle.find_z_enp_on_interval`) to find the center of the stop surface.
     """
     def eval_param(t_prm, *args):
-        """ returns the function value or None, if fct failed to evalute. """
+        """ returns the function value or None, if fct failed to evaluate. """
         final_coord, rr = fct(t_prm, *args)
         if rr.err is None:
             ht_at_stop = final_coord[mc.y]
@@ -625,10 +647,6 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
             logger.debug(f"  {type(rr.err).__name__} at surf {rr.err.surf} "
                          f"for {t_prm=:10.5f}")
             return None
-
-    def log_status(fov, fld, dir0, t_prm, ht_at_stop):
-        logger.info(f"fld: ({fov.key[0]}, {fov.key[1]}) {fld.yv:5.1f}:   "
-                    f"{dir0[1]=:8.4f}   {t_prm=:8.4f}  {ht_at_stop=:10.2e}")
 
     fct, args, (t_targ_0, del_t) = eval_pkg
     fct_plus_args = fct, args
@@ -648,7 +666,6 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
         if final_coord[mc.y] == 0.:
             logger.debug(f"  axial chief ray, t_prm={t_targ_0.t_prm:8.4f}  "
                          f"ray failure: {not rr.err is None}")
-            log_status(fov, fld, dir0, t_targ_0.t_prm, final_coord[mc.y])
             return t_targ_0, rr
 
     start_t = None
@@ -675,7 +692,6 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
 
             if abs(ht_at_stop - t_target) < 5e-6:
                 t_targ_0.t_prm = t_prm
-                log_status(fov, fld, dir0, t_prm, ht_at_stop)
                 return t_targ_0, rr
 
             if start_t is None:
@@ -710,10 +726,7 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
                     final_coord = rr.pkg.ray[stop_idx][mc.p]
                     ht_at_stop = final_coord[mc.y]
                     if abs(ht_at_stop - t_target) < 5e-6:
-                        logger.info(f"fld: *quick* {fld.yv:3.1f}:   "
-                                    f"{t_prm=:8.4f}  {ht_at_stop=:10.2e}")
                         t_targ_0.t_prm = t_prm
-                        log_status(fov, fld, dir0, t_prm, ht_at_stop)
                         return t_targ_0, rr
 
         else:
@@ -746,7 +759,6 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
         trial += 1
 
     if start_t is None or end_t is None:
-        logger.info(f"fld: ({fov.key[0]}, {fov.key[1]}) {fld.yv:3.1f}: failed")
         return None, rr
     t_prm_a, ht_at_stop_a = start_t
     t_prm_b, ht_at_stop_b = end_t
@@ -770,7 +782,6 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
             logger.debug(f"  sample point {t_prm=:8.4f}  ray passed: "
                          f"{rr.err is None}")
         if start_t is None or end_t is None:
-            log_status(fov, fld, dir0, t_prm_a, ht_at_stop_a)
             return None, rr
         a, b = start_t[0], end_t[0]
 
@@ -826,7 +837,6 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
                     f"{t_prm_edge_b=:8.4f}  {t_prm_cntr=:8.4f}  "
                     f"{ht_at_stop=:10.2e}")
                 t_targ_0.t_prm = t_prm_b
-                log_status(fov, fld, dir0, t_prm_b, ht_at_stop)
                 return t_targ_0, rr
 
     # compute the straightline crossing pt given the interval
@@ -847,15 +857,12 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
                                                     t_estimate, fld, wvl,
                                                     fct_plus_args)
     except (IndexError, ValueError):
-        logger.info(f"fld: ({fov.key[0]}, {fov.key[1]}) {fld.yv:5.1f}: "
-                    "find_t_prm_on_interval failed")
         return None, rr
 
     final_coord = rr.pkg.ray[stop_idx][mc.p]
     ht_at_stop = final_coord[mc.y]
     t_targ_0.t_prm = t_prm
 
-    log_status(fov, fld, dir0, t_prm, ht_at_stop)
     return t_targ_0, rr
 
 
