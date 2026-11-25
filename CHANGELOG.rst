@@ -5,6 +5,17 @@ Changelog
 =========
 
 
+Version 0.9.11
+==============
+To ensure consistency between wide angle and non-wide angle field specifications, the sign of the object height for the non-wide angle case has been reversed.
+
+Several changes were made to make the vignetting calculations more robust.
+
+Added import processing to provide a better finite approximation for an infinite object distance. Thanks to @laweit-lxy for suggesting the fix in issue #230.
+
+Added an implementation for CODE V Special materials using the OpticalGlass v2 integration. This aliases the Special material name to the most likely equivalent in the RefractiveIndex.INFO libraries.
+
+
 Version 0.9.10
 ==============
 Update dependencies to use OpticalGlass 2.0.2 and ZemaxGlass 2.0.1.

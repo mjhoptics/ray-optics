@@ -32,10 +32,10 @@ requires-python = ">=3.12"
 
 dependencies = [ 
     "opticalglass>=2.0.2",
-    "numpy>=2.5.3",
+    "numpy>=2.5.5",
     "scipy>=1.18.1",
-    "matplotlib>=3.11.1",
-    "pandas>=3.0.5",
+    "matplotlib>=3.11.2",
+    "pandas>=3.1.1",
     "anytree>=2.13.0",
     "parsimonious>=0.11.0",
     "transforms3d>=0.4.2",
@@ -48,10 +48,10 @@ dependencies = [
 
     "ipywidgets>=8.1.9",
 
-    "pyside6>=6.11.2",
+    "pyside6>=6.12.0",
     "qdarkstyle>=3.2.3",
     "qtconsole>=5.7.2",
-    "ipython>=9.17.1",
+    "ipython>=9.18.1",
     "traitlets>=5.16.1",
 ]
 dynamic = [ "version",]
