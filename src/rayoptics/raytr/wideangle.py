@@ -202,14 +202,23 @@ def eval_real_image_ht(opt_model, fld, wvl):
                                                   p_i, d_i, obj2pup_dist, 
                                                   eprad, wvl, not_wa)
     p_k = rrev_cr.pkg.ray[-2][mc.p]
-    p_k01 = np.sqrt(p_k[0]**2 + p_k[1]**2)
     d_k = rrev_cr.pkg.ray[-2][mc.d]
     d_o = -d_k
-    d_k01 = np.sqrt(d_k[0]**2 + d_k[1]**2)
-    if d_k01 == 0.:
+    if is_fuzzy_zero(abs(d_o[2]) - 1):
         z_enp = fod.enp_dist
     else:
-        z_enp = p_k[2] + p_k01*d_o[2]/d_k01
+        # z_dist is the distance from the pupil to 
+        # the 1st surface intersection point.
+        if is_fuzzy_zero(d_o[0]):
+            z_dist = d_o[2]*p_k[1]/d_o[1]
+        else:
+            z_dist = d_o[2]*p_k[0]/d_o[0]
+
+        # calculate the distance from the 1st surface tangent plane 
+        # to the real entrance pupil.
+        z_enp = p_k[2] - z_dist
+        with np.printoptions(precision=5, floatmode='fixed', suppress=True):
+            logger.debug(f"   {p_k=}, {d_o=}, {z_dist=:.4f}, {z_enp=:.4f}")
 
     p_o = rrev_cr.pkg.ray[-1][mc.p]
     if osp.conjugate_type('object') == 'infinite':

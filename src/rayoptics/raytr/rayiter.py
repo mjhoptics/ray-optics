@@ -90,10 +90,12 @@ def aim_pt2z_enp(fld, enp_dist):
     """ convert fld's aim_pt to z_enp """
     p0, d0 = fld.fov.obj_coords(fld)
     aim_pt = fld.aim_info._aim_info
-    # z_enp = enp_dist - np.sqrt(aim_pt[0]**2 + aim_pt[1]**2) * np.sqrt( d0[2]**2 / (d0[0]**2 + d0[1]**2) )
     z_enp = enp_dist
-    if d0[1] != 0:
+    if is_fuzzy_zero(d0[0]):
         z_enp -= aim_pt[1] * ( d0[2] / d0[1] )
+    else:
+        z_enp -= aim_pt[0] * ( d0[2] / d0[0] )
+
     aim_info = AimInfo(np.array([0., 0., z_enp]), xyz_selector=2)
     return aim_info
 

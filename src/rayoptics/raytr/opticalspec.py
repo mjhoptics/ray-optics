@@ -363,12 +363,18 @@ class OpticalSpecs:
                 else:
                     aim_pt = [0., 0.] if aim_info is None else aim_info.aim_pt
                     obj2enp_dist = fod.obj_dist + z_enp
-                    pt1 = np.array([eprad*pupil[0]+aim_pt[0], 
-                                    eprad*pupil[1]+aim_pt[1],
+                    pt1 = np.array([eprad*pupil[0] + aim_pt[0], 
+                                    eprad*pupil[1] + aim_pt[1],
                                     obj2enp_dist])
-                    pt0 = -obj2enp_dist*np.array([d0[0]/d0[2], d0[1]/d0[2], 0.])
+                    pt0 = p0
 
             dir0 = normalize(pt1 - pt0)
+            # The entrance pupil can be on the left side of the object. The ray 
+            # still has to travel into the lens, instead of away from it; it is 
+            # the line through it, extended backwards, that passes through the 
+            # pupil.
+            if d0[2] * dir0[2] < 0:
+                dir0 = -dir0
 
         else:  # an angular based measure
             if pupil_type == 'aim dir':
