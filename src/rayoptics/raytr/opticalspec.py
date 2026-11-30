@@ -1005,13 +1005,8 @@ class FieldSpec:
 
         obj_img_key, value_key = self.key
         
-        fld_coord = np.array([fld.x, fld.y, 0.0])
-        rel_fld_coord = np.array([fld.x, fld.y, 0.0])
-        if self.is_relative:
-            fld_coord *= self.value
-        else:
-            if self.value != 0:
-                rel_fld_coord /= self.value
+        fld_coord = np.array([fld.xv, fld.yv, 0.0])
+        rel_fld_coord = np.array([fld.xf, fld.yf, 0.0])
 
         opt_model = self.optical_spec.opt_model
         ax, pr, fod = opt_model['ar']['parax_data']
@@ -1234,13 +1229,13 @@ class Field:
 
     # dispatch routines
     def _get_x_by_vref(self) -> float:
-        return self._x / self.max_field
+        return self._x / self.max_field if self.max_field != 0 else 0.0
 
     def _set_x_by_vref(self, x_fract: float):
         return x_fract * self.max_field
 
     def _get_y_by_vref(self) -> float:
-        return self._y / self.max_field
+        return self._y / self.max_field if self.max_field != 0 else 0.0
 
     def _set_y_by_vref(self, y_fract: float):
         return y_fract * self.max_field
@@ -1249,13 +1244,13 @@ class Field:
         return self._x * self.max_field
 
     def _set_x_by_fref(self, xval: float):
-        return xval / self.max_field
+        return xval / self.max_field if self.max_field != 0 else 0.0
 
     def _get_y_by_fref(self) -> float:
         return self._y * self.max_field
 
     def _set_y_by_fref(self, yval: float):
-        return yval / self.max_field
+        return yval / self.max_field if self.max_field != 0 else 0.0
 
     @property
     def max_field(self) -> float:
