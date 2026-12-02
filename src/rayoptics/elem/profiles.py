@@ -1320,7 +1320,7 @@ class YToroid(SurfaceProfile):
             return fY
         else:
             rRp = self.rR - fY
-            z = rRp - sqrt(rRp*rRp - x*x)
+            z = rRp - copysign(sqrt(rRp*rRp - x*x), rRp)
 
             z_tot = z + fY
             return z_tot
