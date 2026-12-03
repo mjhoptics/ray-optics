@@ -878,7 +878,8 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
                 logger.debug(f"  fld: {fld.yv:3.1f}:   {t_prm_edge_a=:8.4f}  "
                     f"{t_prm_edge_b=:8.4f}  {t_prm_cntr=:8.4f}  "
                     f"{ht_at_stop=:10.2e}")
-                t_targ_0.t_prm = t_prm_b
+                # aim at the middle of the beam, the ray traced in rr
+                t_targ_0.t_prm = t_prm_cntr
                 return t_targ_0, rr
 
     # compute the straightline crossing pt given the interval
