@@ -24,7 +24,7 @@ from . import RayPkg, RaySeg, RayResult
 from . import waveabr
 from . import wideangle
 from . import rayiter
-from .traceerror import TraceError
+from .traceerror import TraceError, TraceMissedSurfaceError
 from rayoptics.optical import model_constants as mc
 from rayoptics.util.misc_math import normalize
 
@@ -321,8 +321,11 @@ def iterate_ray(opt_model, ifcx, xy_target, fld, wvl, **kwargs):
     If the iteration fails, a TraceError will be raised
     """
     rr = None
+    # (miss, aim, rr) of the iterate closest to xy_target whose ray reached
+    # ifcx: used if the solver raises because a later trial ray fails
+    best = None
     def y_stop_coordinate(y1, *args):
-        nonlocal rr
+        nonlocal rr, best
         seq_model, ifcx, pt0, obj2enp_dist, wvl, y_target, not_wa = args
         pt1 = np.array([0., y1, obj2enp_dist])
         dir0 = normalize(pt1 - pt0)
@@ -353,10 +356,13 @@ def iterate_ray(opt_model, ifcx, xy_target, fld, wvl, **kwargs):
             final_coord = ray_pkg.ray[ifcx][mc.p]
 
         y_ray = final_coord[1]
+        miss = abs(y_ray - y_target)
+        if best is None or miss < best[0]:
+            best = (miss, y1, rr)
         return y_ray - y_target
 
     def surface_coordinate(coord, *args):
-        nonlocal rr
+        nonlocal rr, best
         seq_model, ifcx, pt0, dist, wvl, target, not_wa = args
         pt1 = np.array([coord[0], coord[1], dist])
         dir0 = normalize(pt1 - pt0)
@@ -379,6 +385,9 @@ def iterate_ray(opt_model, ifcx, xy_target, fld, wvl, **kwargs):
             rr = RayResult(ray_pkg, None)
             final_coord = ray_pkg.ray[ifcx][mc.p]
         xy_ray = np.array([final_coord[0], final_coord[1]])
+        miss = np.linalg.norm(xy_ray - target)
+        if best is None or miss < best[0]:
+            best = (miss, np.array(coord, dtype=float), rr)
         return xy_ray - target
 
     seq_model = opt_model['seq_model']
@@ -406,7 +415,13 @@ def iterate_ray(opt_model, ifcx, xy_target, fld, wvl, **kwargs):
                     # print(rte)
                     start_y = results.root
                 except TraceError:
-                    start_y = 0.0
+                    # A trial ray failed, e.g. the secant step after
+                    # convergence, computed from residuals that are both
+                    # rounding noise, can be huge. Keep the best iterate.
+                    if best is None:
+                        start_y = 0.0
+                    else:
+                        _, start_y, rr = best
                 start_coords = np.array([0., start_y])
             else:
                 # do 2D iteration. epsfcn is a parameter increment,
@@ -419,7 +434,10 @@ def iterate_ray(opt_model, ifcx, xy_target, fld, wvl, **kwargs):
                                                 obj2enp_dist, wvl, 
                                                 xy_target, not_wa))
                 except TraceError:
-                    start_coords = np.array([0., 0.])
+                    if best is None:
+                        start_coords = np.array([0., 0.])
+                    else:
+                        _, start_coords, rr = best
         else:  # floating stop surface - use entrance pupil for aiming
             start_coords = np.array([0., 0.]) + xy_target
 
@@ -670,8 +688,19 @@ def aim_chief_ray(opt_model, fld, wvl=None):
             aim_info, rr = wideangle.find_real_z_enp(opt_model, stop_idx, fld, wvl)
 
         else:
-            if fld.y == 0 and not fld.x == 0:
-                t_targ.xyz_selector = 0
+            xyz_selector = 0 if fld.y == 0 and not fld.x == 0 else 1
+            # The secant iteration converges fast and reaches aim points
+            # well away from the paraxial pupil, e.g. many pupil radii out
+            # for the oblique fields of wide angle zooms, where the window
+            # search of find_real_enp runs out of trials. find_real_enp is
+            # the fallback when no ray thru the stop center is found.
+            secant_aim, rr = aim_by_secant(opt_model, stop_idx, fld, wvl,
+                                           xyz_selector)
+            if secant_aim is not None and thru_stop_center(opt_model, rr,
+                                                           stop_idx):
+                return secant_aim
+
+            t_targ.xyz_selector = xyz_selector
             if osp.conjugate_type() == 'infinite':
                 obliquity_factor = 1 if (tan12:=abs(d0[1]/d0[2])) < 1 else tan12
                 del_t = 0.125 * fod.enp_radius * obliquity_factor
@@ -684,8 +713,46 @@ def aim_chief_ray(opt_model, fld, wvl=None):
                         )
             aim_info, rr = rayiter.find_real_enp(opt_model, stop_idx, fld, wvl, 
                                                  eval_pkg, check_direction=True)
+            if (secant_aim is not None and
+                    not (aim_info is not None and
+                         thru_stop_center(opt_model, rr, stop_idx))):
+                # No ray goes thru the stop center, e.g. at the edge of the
+                # field the lens covers. The secant result is the ray that
+                # gets closest to it and still makes it thru the system.
+                return secant_aim
 
     return aim_info
+
+
+def aim_by_secant(opt_model, stop_idx, fld, wvl, xyz_selector):
+    """ Aim the chief ray at the center of the stop with
+    :func:`~.rayiter.iterate_ray`.
+
+    Returns:
+        (aim_info, rr): aim_info is None if the ray fails to get thru the
+        system
+    """
+    fod = opt_model['analysis_results']['parax_data'].fod
+    try:
+        start_coord, rr = rayiter.iterate_ray(opt_model, stop_idx,
+                                              np.array([0., 0.]), fld, wvl)
+    except TraceError:
+        return None, None
+    if rr is None or rr.err is not None:
+        return None, rr
+    aim_info = rayiter.AimInfo(np.array([start_coord[0], start_coord[1],
+                                         fod.enp_dist]), xyz_selector)
+    return aim_info, rr
+
+
+def thru_stop_center(opt_model, rr, stop_idx):
+    """ True if the ray in `rr` gets thru the system and passes thru the
+    center of the stop surface. """
+    if rr is None or rr.err is not None:
+        return False
+    fod = opt_model['analysis_results']['parax_data'].fod
+    stop_pt = rr.pkg.ray[stop_idx][mc.p]
+    return np.hypot(stop_pt[0], stop_pt[1]) <= 1e-4*max(fod.enp_radius, 1.0)
 
 
 def aim_chief_ray_orig(opt_model, fld, wvl=None):
@@ -937,8 +1004,11 @@ def iterate_ray_raw(pthlist, ifcx, xy_target, pt0, d0,
     If the iteration fails, a TraceError will be raised
     """
     rr = None
+    # (miss, aim, rr) of the iterate closest to xy_target whose ray reached
+    # ifcx: used if the solver raises because a later trial ray fails
+    best = None
     def y_stop_coordinate(y1, *args):
-        nonlocal rr
+        nonlocal rr, best
         pthlist, ifcx, pt0, obj2pup_dist, wvl, y_target, not_wa = args
         pt1 = np.array([0., y1, obj2pup_dist])
         dir0 = normalize(pt1 - pt0)
@@ -966,10 +1036,13 @@ def iterate_ray_raw(pthlist, ifcx, xy_target, pt0, d0,
             final_coord = ray_pkg.ray[ifcx][mc.p]
 
         y_ray = final_coord[1]
+        miss = abs(y_ray - y_target)
+        if best is None or miss < best[0]:
+            best = (miss, y1, rr)
         return y_ray - y_target
 
     def surface_coordinate(coord, *args):
-        nonlocal rr
+        nonlocal rr, best
         pthlist, ifcx, pt0, dist, wvl, target, not_wa = args
         pt1 = np.array([coord[0], coord[1], dist])
         dir0 = normalize(pt1 - pt0)
@@ -992,6 +1065,9 @@ def iterate_ray_raw(pthlist, ifcx, xy_target, pt0, d0,
             rr = RayResult(ray_pkg, None)
             final_coord = ray_pkg.ray[ifcx][mc.p]
         xy_ray = np.array([final_coord[0], final_coord[1]])
+        miss = np.linalg.norm(xy_ray - target)
+        if best is None or miss < best[0]:
+            best = (miss, np.array(coord, dtype=float), rr)
         return xy_ray - target
 
     with warnings.catch_warnings():
@@ -1011,7 +1087,13 @@ def iterate_ray_raw(pthlist, ifcx, xy_target, pt0, d0,
                     # print(rte)
                     start_y = results.root
                 except TraceError:
-                    start_y = 0.0
+                    # A trial ray failed, e.g. the secant step after
+                    # convergence, computed from residuals that are both
+                    # rounding noise, can be huge. Keep the best iterate.
+                    if best is None:
+                        start_y = 0.0
+                    else:
+                        _, start_y, rr = best
                 start_coords = np.array([0., start_y])
             else:
                 # do 2D iteration. epsfcn is a parameter increment,
@@ -1024,7 +1106,10 @@ def iterate_ray_raw(pthlist, ifcx, xy_target, pt0, d0,
                                                 obj2pup_dist, wvl, 
                                                 xy_target, not_wa))
                 except TraceError:
-                    start_coords = np.array([0., 0.])
+                    if best is None:
+                        start_coords = np.array([0., 0.])
+                    else:
+                        _, start_coords, rr = best
         else:  # floating stop surface - use entrance pupil for aiming
             start_coords = np.array([0., 0.]) + xy_target
 
