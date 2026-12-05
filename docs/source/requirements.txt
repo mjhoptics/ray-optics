@@ -6,8 +6,7 @@
 #    pip-compile --output-file=./docs/source/requirements_cur.txt setup.py
 #
 anytree==2.13.0
-    # via rayoptics (setup.py)
-deprecation==2.1.0
+deprecated==3.0.1
     # via rayoptics (setup.py)
 ipython==9.15.0
     # via
