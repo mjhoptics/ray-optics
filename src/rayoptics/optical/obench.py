@@ -193,7 +193,7 @@ def read_lens(inpts, opt_model=None) -> OpticalModel:
                     inpt.append(read_float(vd))  # vd
             sm.add_surface(inpt, sd=diam/2)
             if line[1] == 'AS':
-                sm.set_stop()
+                _track_contents["STOP"] = sm.cur_surface
             surfaces[surf_id] = sm.cur_surface  # note surface num
     if 'aspherical data' in inpts:
         if 'AsphericalOddCount' in constants:
@@ -226,6 +226,9 @@ def read_lens(inpts, opt_model=None) -> OpticalModel:
             idx = surfaces[surf_id] # lookup surface number using surface ID
             sm.ifcs[idx].profile = asp
 
+    if "STOP" in _track_contents:
+        sm.stop_surface = _track_contents["STOP"]
+
     if 'diffractive data' in inpts:
         input_lines = inpts['diffractive data']
         _track_contents['# doe'] = len(input_lines)
@@ -234,7 +237,7 @@ def read_lens(inpts, opt_model=None) -> OpticalModel:
             coefs = [read_float(item) for item in line[3:]]
             dif_elem = DiffractiveElement(coefficients=coefs,
                                           ref_wl=read_float(line[1]),
-                                          order=read_float(line[2]),
+                                          order=int(read_float(line[2])),
                                           phase_fct=doe.radial_phase_fct)
             idx = surfaces[surf_id] # lookup surface number using surface ID
             sm.ifcs[idx].phase_element = dif_elem

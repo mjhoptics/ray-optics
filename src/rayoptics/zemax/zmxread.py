@@ -253,7 +253,7 @@ def process_line(opt_model, line, line_no):
         pass
 
     elif cmd == "STOP":
-        sm.set_stop()
+        _track_contents["STOP"] = sm.cur_surface
 
     elif cmd == "WAVM":  # WAVM 1 0.55000000000000004 1
         sr = osp.spectral_region
@@ -342,6 +342,9 @@ def post_process_input(opt_model, filename, **kwargs):
     sm.ifcs[-1].label = 'Img'
     sm.ifcs[-1].interact_mode = 'dummy'
     _track_contents['# surfs'] = len(sm.ifcs)
+
+    if "STOP" in _track_contents:
+        sm.stop_surface = _track_contents["STOP"]
 
     # if DIAM records, turn off sm aperture setting
     if _track_contents.get('# clear ap', 0) > 0:
