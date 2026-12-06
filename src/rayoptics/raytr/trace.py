@@ -12,6 +12,7 @@ import itertools
 import logging
 from tracemalloc import stop
 import warnings
+from deprecated import deprecated
 import math
 import numpy as np
 from numpy.linalg import norm
@@ -24,7 +25,7 @@ from . import RayPkg, RaySeg, RayResult
 from . import waveabr
 from . import wideangle
 from . import rayiter
-from .traceerror import TraceError
+from .traceerror import TraceError, TraceMissedSurfaceError
 from rayoptics.optical import model_constants as mc
 from rayoptics.util.misc_math import normalize
 
@@ -312,6 +313,7 @@ def trace_base(opt_model, pupil, fld, wvl,
     return rt.trace(opt_model['seq_model'], pt0, dir0, wvl, **kwargs)
 
 
+@deprecated(reason="use rayiter.iterate_ray", version="0.9.12")
 def iterate_ray(opt_model, ifcx, xy_target, fld, wvl, **kwargs):
     """ iterates a ray to xy_target on interface ifcx, returns aim points on
     the paraxial entrance pupil plane
@@ -927,6 +929,7 @@ def trace_astigmatism(opt_model, fld, wvl, foc, dx=0.001, dy=0.001):
     return s_foc, t_foc
 
 
+@deprecated(reason="use rayiter.iterate_ray_raw", version="0.9.12")
 def iterate_ray_raw(pthlist, ifcx, xy_target, pt0, d0, 
                     obj2pup_dist, eprad, wvl, not_wa, **kwargs):
     """ iterates a ray to xy_target on interface ifcx, returns aim points on

@@ -9,15 +9,14 @@
 """
 import warnings
 import logging
-from dataclasses import dataclass
 import operator
 from functools import wraps
 
-from rayoptics.coord_geometry_types import V2d, Vec2d, Vec3d, Dir3d
+from rayoptics.coord_geometry_types import V2d, Vec2d, Vec3d
 
-from math import sqrt, copysign, atan2
+from math import sqrt, copysign
 import numpy as np
-from scipy.optimize import newton, brentq, fsolve
+from scipy.optimize import brentq, fsolve
 import scipy.optimize as sciopt
 
 import rayoptics.optical.model_constants as mc
