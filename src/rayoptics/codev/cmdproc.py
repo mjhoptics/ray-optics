@@ -195,6 +195,9 @@ def post_process_input(opt_model, filename, **kwargs):
     sm.ifcs[-1].interact_mode = 'dummy'
     _track_contents['# surfs'] = len(sm.ifcs)
 
+    if "STOP" in _track_contents:
+        sm.stop_surface = _track_contents["STOP"]
+
     if _track_contents.get('# clear ap', 0) > 0:
         for ifc in sm.ifcs:
             ca_list = [i for i, ifc in enumerate(sm.ifcs) 
@@ -387,7 +390,7 @@ def surface_data(opm, tla, qlist, dlist):
     if tla == 'SLB':
         seq_model.ifcs[idx].label = dlist[0]
     elif tla == 'STO':
-        seq_model.stop_surface = idx
+        _track_contents["STOP"] = idx
     elif tla == 'CUX' or tla == 'CUY':
         # check to see if qualifiers are present; if so, then solve definition
         if len(qlist) == 0:

@@ -253,7 +253,7 @@ def process_line(opt_model, line, line_no):
         pass
 
     elif cmd == "STOP":
-        sm.set_stop()
+        _track_contents["STOP"] = sm.cur_surface
 
     elif cmd == "WAVM":  # WAVM 1 0.55000000000000004 1
         sr = osp.spectral_region
@@ -270,7 +270,10 @@ def process_line(opt_model, line, line_no):
     elif cmd == "WWGT":
         sr = osp.spectral_region
         sr.spectral_wts = [float(i)*1e+3 for i in inputs.split() if i]
-
+    elif cmd == "PWAV":
+        _track_contents["PWAV"] = pwav = int(inputs.split()[0])
+        osp['wvls'].reference_wvl = pwav - 1
+    
     elif pupil_data(opt_model, cmd, inputs):
         pass
 
@@ -299,7 +302,7 @@ def process_line(opt_model, line, line_no):
                  "MAZH", "CLAP", "PPAR", "VPAR", "EDGE", "VCON",
                  "UDAD", "USAP", "TOLE", "PFIL", "TCED", "FNUM",
                  "TOL", "MNUM", "MOFF", "FTYP", "SDMA", "GFAC",
-                 "PUSH", "PICB", "ROPD", "PWAV", "POLS", "GLRS",
+                 "PUSH", "PICB", "ROPD", "POLS", "GLRS",
                  "BLNK", "COFN", "NSCD", "GSTD", "DMFS", "ISNA",
                  "VDSZ", "ENVD", "ZVDX", "ZVDY", "ZVCX", "ZVCY",
                  "ZVAN", "WWGN",
@@ -340,6 +343,9 @@ def post_process_input(opt_model, filename, **kwargs):
     sm.ifcs[-1].interact_mode = 'dummy'
     _track_contents['# surfs'] = len(sm.ifcs)
 
+    if "STOP" in _track_contents:
+        sm.stop_surface = _track_contents["STOP"]
+
     # if DIAM records, turn off sm aperture setting
     if _track_contents.get('# clear ap', 0) > 0:
         sm.do_apertures = False
@@ -361,8 +367,9 @@ def post_process_input(opt_model, filename, **kwargs):
         if sr.wavelengths[-1] == 550.0:
             sr.wavelengths.pop()
             sr.spectral_wts.pop()
-    sr.reference_wvl = len(sr.wavelengths)//2
-    _track_contents['# wvls'] = len(sr.wavelengths)
+    _track_contents['# wvls'] = num_wvls = len(sr.wavelengths)
+    if not "PWAV" in _track_contents:
+        sr.reference_wvl = num_wvls//2
 
     fov = osp['fov']
     _track_contents['fov'] = fov.key
