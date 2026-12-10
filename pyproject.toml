@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=84.0.0", "setuptools-scm>=10.2.3"]
+requires = ["setuptools>=84.2.1", "setuptools-scm>=10.3.4"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -35,23 +35,23 @@ dependencies = [
     "numpy>=2.5.5",
     "scipy>=1.18.1",
     "matplotlib>=3.11.2",
-    "pandas>=3.1.1",
+    "pandas>=3.1.2",
     "anytree>=2.13.0",
     "parsimonious>=0.11.0",
     "transforms3d>=0.4.2",
     "requests>=2.34.2",
-    "packaging>=26.3",
-    "json_tricks>=3.17.3",
+    "packaging>=26.4",
+    "json_tricks>=3.18.0",
     "deprecation>=2.1.0",
     "zmxtools>=0.1.5",
     "zemaxglass>=2.0.1",
 
     "ipywidgets>=8.1.9",
 
-    "pyside6>=6.12.0",
+    "pyside6>=6.12.1",
     "qdarkstyle>=3.2.3",
     "qtconsole>=5.7.2",
-    "ipython>=9.18.1",
+    "ipython>=9.19.1",
     "traitlets>=5.16.1",
 ]
 dynamic = [ "version",]
