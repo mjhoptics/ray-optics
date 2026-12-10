@@ -21,7 +21,6 @@ from . import raytrace as rt
 from . import RayPkg, RaySeg, RayResult
 from .waveabr import (wave_abr_full_calc, calculate_reference_sphere, 
                       transfer_to_exit_pupil)
-from .wideangle import find_real_enp, enp_z_coordinate
 from rayoptics.optical import model_constants as mc
 from .traceerror import TraceError, TraceMissedSurfaceError, TraceTIRError
 from rayoptics.util.misc_math import normalize
@@ -648,6 +647,7 @@ def aim_chief_ray(opt_model, fld, wvl=None):
         wvl = seq_model.central_wavelength()
     stop = seq_model.stop_surface
     if osp['fov'].is_wide_angle:
+        from .wideangle import find_real_enp
         aim_info, rr = find_real_enp(opt_model, stop, fld, wvl)
 
     else:
