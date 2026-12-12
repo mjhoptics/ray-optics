@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "rayoptics"
 description = "Tools for image forming optical design and analysis"
-readme = "docs/README.rst"
+readme = "README.rst"
 
 license = "BSD-3-Clause"
 license-files = ["LICENSE",]
