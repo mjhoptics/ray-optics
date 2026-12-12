@@ -29,9 +29,9 @@ from opticalglass import opticalmedium as om
 from opticalglass import modelglass as mg
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.DEBUG)
+logger.setLevel(logging.INFO)
 _fh = logging.FileHandler('cv_cmd_proc.log', mode='w', delay=True)
-_fh.setLevel(logging.DEBUG)
+_fh.setLevel(logging.INFO)
 logger.addHandler(_fh)
 
 _tla = tla.MapTLA()
