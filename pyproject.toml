@@ -31,7 +31,7 @@ keywords = [ "geometric optics", "ray tracing", "image forming optics",
 requires-python = ">=3.12"
 
 dependencies = [ 
-    "opticalglass>=2.0.2",
+    "opticalglass>=2.0.3",
     "numpy>=2.5.5",
     "scipy>=1.18.1",
     "matplotlib>=3.11.2",
