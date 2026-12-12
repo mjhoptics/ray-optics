@@ -91,7 +91,7 @@ numpy==2.5.5
     #   zemaxglass
 openpyxl==3.1.5
     # via opticalglass
-opticalglass==2.0.2
+opticalglass==2.0.3
     # via rayoptics (pyproject.toml)
 packaging==26.4
     # via
