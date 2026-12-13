@@ -1,9 +1,85 @@
 [build-system]
-# AVOID CHANGING REQUIRES: IT WILL BE UPDATED BY PYSCAFFOLD!
-requires = ["setuptools>=83.0.0", "setuptools_scm[toml]>=10.2.1"]
+requires = ["setuptools>=84.2.1", "setuptools-scm>=10.3.4"]
 build-backend = "setuptools.build_meta"
 
+[project]
+name = "rayoptics"
+description = "Tools for image forming optical design and analysis"
+readme = "README.rst"
+
+license = "BSD-3-Clause"
+license-files = ["LICENSE",]
+
+authors = [
+    {name = "Michael J Hayford", email = "mjhoptics@gmail.com"},
+]
+
+classifiers = [ 
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Development Status :: 5 - Production/Stable",
+]
+keywords = [ "geometric optics", "ray tracing", "image forming optics", 
+             "paraxial optics", "optical design", "lens design",
+             "aberrations", "opd", "psf",]
+
+requires-python = ">=3.12"
+
+dependencies = [ 
+    "opticalglass>=2.0.3",
+    "numpy>=2.5.5",
+    "scipy>=1.18.1",
+    "matplotlib>=3.11.2",
+    "pandas>=3.1.2",
+    "anytree>=2.13.0",
+    "parsimonious>=0.11.0",
+    "transforms3d>=0.4.2",
+    "requests>=2.34.2",
+    "packaging>=26.4",
+    "json_tricks>=3.18.0",
+    "deprecation>=2.1.0",
+    "zmxtools>=0.1.5",
+    "zemaxglass>=2.0.1",
+
+    "ipywidgets>=8.1.9",
+
+    "pyside6>=6.12.1",
+    "qdarkstyle>=3.2.3",
+    "qtconsole>=5.7.2",
+    "ipython>=9.19.1",
+    "traitlets>=5.16.1",
+]
+dynamic = [ "version",]
+
+[project.urls]
+Homepage = "https://github.com/mjhoptics/rayoptics"
+Changelog = "https://rayoptics.readthedocs.io/en/stable/changelog.html"
+Documentation = "https://rayoptics.readthedocs.io/en/stable/"
+"Bug Tracker" = "https://github.com/mjhoptics/rayoptics/issues"
+"Source Code" = "https://github.com/mjhoptics/rayoptics"
+
+[project.optional-dependencies]
+testing = [ "setuptools", "pytest", "pytest-cov",]
+rtd = [ "sphinx", "sphinx_rtd_theme",]
+dev = [ "rayoptics[testing, rtd]",]
+
+[project.gui-scripts]
+rayoptics = "rayoptics.qtgui.rayopticsapp:main"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.package-dir]
+"" = "src"
+
 [tool.setuptools_scm]
-# For smarter version schemes and other configuration options,
-# check out https://github.com/pypa/setuptools_scm
-version_scheme = "no-guess-dev"
+
+[tool.pytest.ini_options]
+addopts = "--verbose"
+norecursedirs = [ "dist", "build", ".tox",]
+testpaths = [ "tests",]

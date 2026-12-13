@@ -35,12 +35,15 @@ def read_obench_url(url, **kwargs) -> tuple["OpticalModel", tuple[dict, dict]]:
 
     obench_input, obench_dict = read_url(url, **kwargs)
 
-    opt_model = read_lens(obench_dict, **kwargs)
+    if len(obench_input) > 0:
+        opt_model = read_lens(obench_dict, **kwargs)
 
-    if kwargs.get('do_update', True):
-        opt_model.update_model()
+        if kwargs.get('do_update', True):
+            opt_model.update_model()
 
-    _track_contents['obench input'] = obench_input   # type: ignore
+        _track_contents['obench input'] = obench_input   # type: ignore
+    else:
+        opt_model = None
     return opt_model, (_track_contents, {})   # type: ignore
 
 
@@ -54,28 +57,31 @@ def read_url(url, **kwargs) -> tuple[list, dict]:
     url1 = url.replace('OpticalBench.htm#', '')
     url2 = url1.partition(',')[0]
     r = requests.get(url2, allow_redirects=True)
+    if r.status_code == requests.codes.ok:
+    
+        apparent_encoding = r.apparent_encoding
+        r.encoding = r.apparent_encoding
+        inpt = r.text
 
-    apparent_encoding = r.apparent_encoding
-    r.encoding = r.apparent_encoding
-    inpt = r.text
+        lines = inpt.splitlines()
+        inpt = [l.split('\t') for l in lines]
+        obench_dict = {}
+        for line in inpt:
+            if len(line[0]) > 0:
+                if line[0][0] == '[':
+                    # process new section header, initialize input list
+                    key = line[0][1:-1]
+                    obench_dict[key] = []
+                else:
+                    # add input to the currect section's list of inputs
+                    obench_dict[key].append(line)
 
-    lines = inpt.splitlines()
-    inpt = [l.split('\t') for l in lines]
-    obench_dict = {}
-    for line in inpt:
-        if len(line[0]) > 0:
-            if line[0][0] == '[':
-                # process new section header, initialize input list
-                key = line[0][1:-1]
-                obench_dict[key] = []
-            else:
-                # add input to the currect section's list of inputs
-                obench_dict[key].append(line)
+        _track_contents['encoding'] = apparent_encoding   # type: ignore
+        _track_contents['obench db'] = obench_dict   # type: ignore
 
-    _track_contents['encoding'] = apparent_encoding   # type: ignore
-    _track_contents['obench db'] = obench_dict   # type: ignore
-
-    return lines, obench_dict
+        return lines, obench_dict
+    else:
+        return list(), dict()
 
 
 def read_lens(inpts, opt_model=None) -> OpticalModel:
@@ -193,7 +199,7 @@ def read_lens(inpts, opt_model=None) -> OpticalModel:
                     inpt.append(read_float(vd))  # vd
             sm.add_surface(inpt, sd=diam/2)
             if line[1] == 'AS':
-                sm.set_stop()
+                _track_contents["STOP"] = sm.cur_surface
             surfaces[surf_id] = sm.cur_surface  # note surface num
     if 'aspherical data' in inpts:
         if 'AsphericalOddCount' in constants:
@@ -226,6 +232,9 @@ def read_lens(inpts, opt_model=None) -> OpticalModel:
             idx = surfaces[surf_id] # lookup surface number using surface ID
             sm.ifcs[idx].profile = asp
 
+    if "STOP" in _track_contents:
+        sm.stop_surface = _track_contents["STOP"]
+
     if 'diffractive data' in inpts:
         input_lines = inpts['diffractive data']
         _track_contents['# doe'] = len(input_lines)
@@ -234,7 +243,7 @@ def read_lens(inpts, opt_model=None) -> OpticalModel:
             coefs = [read_float(item) for item in line[3:]]
             dif_elem = DiffractiveElement(coefficients=coefs,
                                           ref_wl=read_float(line[1]),
-                                          order=read_float(line[2]),
+                                          order=int(read_float(line[2])),
                                           phase_fct=doe.radial_phase_fct)
             idx = surfaces[surf_id] # lookup surface number using surface ID
             sm.ifcs[idx].phase_element = dif_elem
