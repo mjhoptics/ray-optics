@@ -82,7 +82,7 @@ class DiffractionGrating:
         if grating_lpmm is not None:
             self.grating_lpmm = grating_lpmm
         else:
-            self.grating_lpmm = 1/(grating_freq_um * 1000)
+            self.grating_lpmm = grating_freq_um * 1000
         self.order = order
 
         self.interact_mode = interact_mode

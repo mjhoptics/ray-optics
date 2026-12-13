@@ -2,14 +2,11 @@
 .. image:: https://readthedocs.org/projects/ray-optics/badge/?version=latest
    :alt: ReadTheDocs
    :target: https://ray-optics.readthedocs.io/
-
 .. image:: https://img.shields.io/pypi/v/rayoptics.svg
    :alt: PyPI-Server
    :target: https://pypi.org/project/rayoptics/
-
 .. image:: https://img.shields.io/conda/vn/conda-forge/rayoptics.svg
    :alt: Conda-Forge
-   :target: https://anaconda.org/conda-forge/rayoptics
 
 ==========
 ray-optics
@@ -44,8 +41,3 @@ Getting Help
 ------------
 
 Users of RayOptics are encouraged to post questions to the Discussions page of the Github repository. Please post any bug reports to the Issues page in the repo. The author welcomes questions and comments posted on Github and will try to be responsive. The author will not respond to emails with questions about RayOptics.
-
-Note
-----
-
-This project has been set up using PyScaffold 4.3. For details and usage information on PyScaffold see https://pyscaffold.org/.

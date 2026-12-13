@@ -5,6 +5,21 @@ Changelog
 =========
 
 
+Version 0.9.11
+==============
+To ensure consistency between wide angle and non-wide angle field specifications, the sign of the object height for the non-wide angle case has been reversed.
+
+Several changes were made to make the chief ray finding and vignetting calculations more robust (#225, #231, #234).
+
+Added import processing to provide a better finite approximation for an infinite object distance (#230). Fixed Zemax import of reference wavelength (#237). Fixed all importers losing the STOP location when it was on surface 1 (#238). Correctly import Zemax and CODE V files with dimensions in inches (#230). Test to ensure glass catalogs exist during Zemax import (#222).
+
+Added an implementation for CODE V Special materials using the OpticalGlass v2 integration. This aliases the Special material name to the most likely equivalent in the RefractiveIndex.INFO libraries.
+
+Switch the project over to a pyproject.toml based build system. Sync dependencies with OpticalGlass package.
+
+Many thanks to @dibyendumajumdar, @cyberstudio10, @laweit-lxy, and @rcgiri-physics for their contributions to this release.
+
+
 Version 0.9.10
 ==============
 Update dependencies to use OpticalGlass 2.0.2 and ZemaxGlass 2.0.1.

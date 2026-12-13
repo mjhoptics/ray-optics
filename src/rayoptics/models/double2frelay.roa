@@ -162,7 +162,7 @@
         "Gap"
        ],
        "attributes":{
-        "thi":1e+19,
+        "thi":1e+10,
         "medium":{
          "__instance_type__":[
           "opticalglass.opticalmedium",
