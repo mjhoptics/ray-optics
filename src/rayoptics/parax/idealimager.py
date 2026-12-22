@@ -21,8 +21,8 @@ class IdealImager(NamedTuple):
             m: (lateral) magnification
             s: object distance from first principal plane, P1->Obj
             sp: image distance from second principal plane, P2->Img
-            p_sep: distance from the front principle plane to the rear 
-                  principle plane
+            p_sep: distance from the front principal plane to the rear 
+                  principal plane
             tt: total track length, tt = p_sep + sp - s
             f: focal length
     """

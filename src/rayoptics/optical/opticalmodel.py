@@ -659,7 +659,7 @@ class OpticalModel:
         sm.replace_node_with_seq(e_node, seq, **inputs)
 
         # remove interfaces from parax_model
-        _, _, pp_info = fo.compute_principle_points_for_fragment(iter(seq), 
+        _, _, pp_info = fo.compute_principal_points_for_fragment(iter(seq), 
                                                     overall_length(seq))
         sys_seq = pm.seq_path_to_paraxial_lens(seq)
         pm.replace_node_with_seq(layer_key, inputs['idx'], idx_1, idx_k, 

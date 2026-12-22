@@ -31,6 +31,33 @@ class ParaxData(NamedTuple):
     fod: 'FirstOrderData'
 
 
+class PrincipalPoints(NamedTuple):
+    """ power, efl, fl_obj, fl_img, pp1, ppk, pp_sep, ffl, bfl
+
+        Attributes:
+        - power: optical power of system
+        - efl: effective focal length
+        - fl_obj: object space focal length, f
+        - fl_img: image space focal length, f'
+        - pp1: distance from the 1st interface to the front principal plane
+        - ppk: distance from the last interface to the rear principal plane
+        - pp_sep: distance from the front principal plane to the rear 
+                  principal plane
+        - ffl: front focal length, distance from the 1st interface to the 
+               front focal point
+        - bfl: back focal length, distance from the last interface to the back
+               focal point
+    """
+    power: float
+    efl: float
+    fl_obj: float
+    fl_img: float
+    pp1: float
+    ppk: float
+    pp_sep: float
+    ffl: float
+    bfl: float
+
 
 class FirstOrderData:
     """ Container class for first order optical properties
@@ -44,9 +71,9 @@ class FirstOrderData:
         efl: effective focal length
         fl_obj: object space focal length, f
         fl_img: image space focal length, f'
-        pp1: distance from the 1st interface to the front principle plane
-        ppk: distance from the last interface to the rear principle plane
-        pp_sep: distance from the front principle plane to the rear principle 
+        pp1: distance from the 1st interface to the front principal plane
+        ppk: distance from the last interface to the rear principal plane
+        pp_sep: distance from the front principal plane to the rear principal 
                 plane
         ffl: front focal length, distance from the 1st interface to the front 
              focal point
@@ -283,7 +310,7 @@ def compute_first_order(opt_model, stop, wvl, src_model=None):
     oal = sm.overall_length()
     n_0 = sm.z_dir[start-1]*sm.central_rndx(start-1)
     n_k = sm.z_dir[-1]*sm.central_rndx(-1)
-    p_ray, q_ray, pp_info = compute_principle_points(sm.path(wl=wvl), 
+    p_ray, q_ray, pp_info = compute_principal_points(sm.path(wl=wvl), 
                                                      oal, n_0, n_k)
     img = -2 if sm.get_num_surfaces() > 2 else -1
     ak1 = p_ray[img][mc.ht]
@@ -480,9 +507,10 @@ def compute_first_order(opt_model, stop, wvl, src_model=None):
     return ParaxData(ax_ray, pr_ray, fod)
 
 
-def compute_principle_points(path: Path, oal: float, 
+def compute_principal_points(path: SeqPathIter, oal: float, 
                              n_0: float=1.0, n_k: float=1.0,
-                             os_idx: int=1, is_idx: int|None=None):
+                             os_idx: int=1, is_idx: int|None=None
+                             )-> tuple[list[V2d], list[V2d], PrincipalPoints]:
     """ Returns paraxial p and q rays, plus partial first order data.
 
     Args:
@@ -502,10 +530,10 @@ def compute_principle_points(path: Path, oal: float,
         - efl: effective focal length
         - fl_obj: object space focal length, f
         - fl_img: image space focal length, f'
-        - pp1: distance from the 1st interface to the front principle plane
-        - ppk: distance from the last interface to the rear principle plane
-        - pp_sep: distance from the front principle plane to the rear 
-                  principle plane
+        - pp1: distance from the 1st interface to the front principal plane
+        - ppk: distance from the last interface to the rear principal plane
+        - pp_sep: distance from the front principal plane to the rear 
+                  principal plane
         - ffl: front focal length, distance from the 1st interface to the 
                front focal point
         - bfl: back focal length, distance from the last interface to the back
@@ -545,11 +573,11 @@ def compute_principle_points(path: Path, oal: float,
     bfl = ppk + fl_img
     pp_sep = oal - pp1 + ppk
 
-    return p_ray, q_ray, (power, efl, fl_obj, fl_img, 
-                          pp1, ppk, pp_sep, ffl, bfl)
+    return p_ray, q_ray, PrincipalPoints(power, efl, fl_obj, fl_img, 
+                                         pp1, ppk, pp_sep, ffl, bfl)
 
 
-def compute_principle_points_for_fragment(path: Path, oal: float):
+def compute_principal_points_for_fragment(path: SeqPathIter, oal: float):
     """ Returns paraxial p and q rays, plus partial first order data.
 
     
@@ -568,10 +596,10 @@ def compute_principle_points_for_fragment(path: Path, oal: float):
         - efl: effective focal length
         - fl_obj: object space focal length, f
         - fl_img: image space focal length, f'
-        - pp1: distance from the 1st interface to the front principle plane
-        - ppk: distance from the last interface to the rear principle plane
-        - pp_sep: distance from the front principle plane to the rear 
-                  principle plane
+        - pp1: distance from the 1st interface to the front principal plane
+        - ppk: distance from the last interface to the rear principal plane
+        - pp_sep: distance from the front principal plane to the rear 
+                  principal plane
         - ffl: front focal length, distance from the 1st interface to the 
                front focal point
         - bfl: back focal length, distance from the last interface to the back
@@ -610,8 +638,8 @@ def compute_principle_points_for_fragment(path: Path, oal: float):
     bfl = ppk + fl_img
     pp_sep = oal - pp1 + ppk
 
-    return p_ray, q_ray, (power, efl, fl_obj, fl_img, 
-                          pp1, ppk, pp_sep, ffl, bfl)
+    return p_ray, q_ray, PrincipalPoints(power, efl, fl_obj, fl_img, 
+                                         pp1, ppk, pp_sep, ffl, bfl)
 
 
 def list_parax_trace_fotr(opt_model, reduced=False):
