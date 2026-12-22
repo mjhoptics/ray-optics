@@ -8,15 +8,14 @@
 .. codeauthor: Michael J. Hayford
 """
 
-from collections import namedtuple
 from copy import deepcopy
 from itertools import zip_longest
 from packaging import version
 
 from abc import abstractmethod
-from typing import Optional, Protocol, ClassVar, Any, runtime_checkable
-from rayoptics.typing import SeqPath
-from rayoptics.coord_geometry_types import Tfm3d
+from typing import (Optional, Protocol, NamedTuple, ClassVar, 
+                    Literal, Any, runtime_checkable)
+from rayoptics.coord_geometry_types import Tfm3d, Vec3d, Mat3d
 
 from math import sqrt
 import numpy as np
@@ -45,21 +44,20 @@ import opticalglass.glassfactory as gfact  # type: ignore
 from opticalglass.modelglass import ModelGlass  # type: ignore
 from opticalglass import opticalmedium as om
 
-GraphicsHandle = namedtuple('GraphicsHandle', ['polydata', 'tfrm', 'polytype',
-                                               'color'], defaults=(None,))
-GraphicsHandle.polydata.__doc__ = "poly data in local coordinates"
-GraphicsHandle.tfrm.__doc__ = "global transformation for polydata"
-GraphicsHandle.polytype.__doc__ = "'polygon' (for filled) or 'polyline'"
-GraphicsHandle.color.__doc__ = "RGBA for the polydata or None for default"
 
+class GraphicsHandle(NamedTuple):
+    """ tuple grouping together graphics rendering data
 
-""" tuple grouping together graphics rendering data
-
-    Attributes:
-        polydata: poly data in local coordinates
-        tfrm: global transformation for polydata
-        polytype: 'polygon' (for filled) or 'polyline'
-"""
+        Attributes:
+            polydata: poly data in local coordinates
+            tfrm: global transformation for polydata
+            polytype: 'polygon' (for filled) or 'polyline'
+            color: RGBA for the polydata or None for default
+    """
+    polydata: Any
+    tfrm: Tfm3d
+    polytype: Literal['polygon', 'polyline', 'vertex']
+    color: Optional[tuple[int, int, int, int]] = None
 
 rot_around_x = np.array([[1, 0, 0], [0, -1, 0], [0, 0, -1]])
 rot_around_y = np.array([[-1, 0, 0], [0, 1, 0], [0, 0, -1]])

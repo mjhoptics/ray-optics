@@ -7,22 +7,21 @@
 .. codeauthor: Michael J. Hayford
 """
 
-from collections import namedtuple
+from typing import NamedTuple
 import numpy as np
 
 import opticalglass.glasspolygons as gp  # type: ignore
 
-GUIHandle = namedtuple('GUIHandle', ['poly', 'bbox'])
-GUIHandle.poly.__doc__ = "poly entity for underlying graphics system (e.g. mpl)"
-GUIHandle.bbox.__doc__ = "bounding box for poly"
 
+class GUIHandle(NamedTuple):
+    """ tuple grouping together graphics entity and bounding box
 
-""" tuple grouping together graphics entity and bounding box
-
-    Attributes:
-        poly: poly entity for underlying graphics system (e.g. mpl)
-        bbox: bounding box for poly
-"""
+        Attributes:
+            poly: poly entity for underlying graphics system (e.g. mpl)
+            bbox: bounding box for poly
+    """
+    poly: object
+    bbox: object
 
 
 def transform_ray_seg(poly, r, tfrm, xy):

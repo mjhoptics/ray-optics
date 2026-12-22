@@ -9,27 +9,28 @@
 """
 
 import math
-from collections import namedtuple
+from typing import NamedTuple
 
 
 ideal_imager_keys = ['m', 's', 'sp', 'tt', 'f']
 ideal_imager_labels = ["m", "s", "s'", "tt", "f"]
-IdealImager = namedtuple('IdealImager', ideal_imager_keys)
-IdealImager.m.__doc__ = "(lateral) magnification"
-IdealImager.s.__doc__ = "object distance from first principal plane, P1->Obj"
-IdealImager.sp.__doc__ = "image distance from second principal plane, P2->Img"
-IdealImager.tt.__doc__ = "total track length, tt = sp - s"
-IdealImager.f.__doc__ = "focal length"
+class IdealImager(NamedTuple):
+    """ tuple grouping together first order specifications
 
-""" tuple grouping together first order specifications
-
-    Attributes:
-        m: (lateral) magnification
-        s: object distance from first principal plane, P1->Obj
-        sp: image distance from second principal plane, P2->Img
-        tt: total track length, tt = sp - s
-        f: focal length
-"""
+        Attributes:
+            m: (lateral) magnification
+            s: object distance from first principal plane, P1->Obj
+            sp: image distance from second principal plane, P2->Img
+            p_sep: distance from the front principle plane to the rear 
+                  principle plane
+            tt: total track length, tt = p_sep + sp - s
+            f: focal length
+    """
+    m:  float | None
+    s:  float | None
+    sp: float | None
+    tt: float | None
+    f:  float | None
 
 
 def ideal_imager_setup(**inputs) -> IdealImager:
@@ -60,7 +61,7 @@ def ideal_imager_setup(**inputs) -> IdealImager:
         f: focal length
 
     Returns:
-        :class:`IdealImager` namedtuple
+        :class:`IdealImager` NamedTuple
 
     Raises:
         ValueError: if tt/f < 4

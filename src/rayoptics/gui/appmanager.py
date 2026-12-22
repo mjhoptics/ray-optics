@@ -9,30 +9,27 @@
 """
 import logging
 
-from collections import namedtuple
+from typing import NamedTuple
 
 logger = logging.getLogger(__name__)
 
-ModelInfo = namedtuple('ModelInfo', ['model', 'fct', 'args', 'kwargs'])
-ModelInfo.__new__.__defaults__ = (None, (), {})
-ModelInfo.model.__doc__ = "object associated with view update function"
-ModelInfo.fct.__doc__ = "view update function, can be None"
-ModelInfo.args.__doc__ = "list of fct arguments"
-ModelInfo.kwargs.__doc__ = "list of fct keyword arguments"
 
+class ModelInfo(NamedTuple):
+    """ package of a model and a update function with args and kwargs
 
-""" package of a model and a update function with args and kwargs
+        Attributes:
+            model: object associated with view update function
+            fct: view update function, can be None
+            args: list of fct arguments
+            kwargs: list of fct keyword arguments
 
-    Attributes:
-        model: object associated with view update function
-        fct: view update function, can be None
-        args: list of fct arguments
-        kwargs: list of fct keyword arguments
-
-    Note:
-        ``model`` is required; ``fct``, ``args`` and ``kwargs`` are optional
-"""
-
+        Note:
+            ``model`` is required; ``fct``, ``args`` and ``kwargs`` are optional
+    """
+    model: object
+    fct: object
+    args: tuple
+    kwargs: dict
 
 
 class AppManager:

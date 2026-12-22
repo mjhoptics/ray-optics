@@ -9,26 +9,27 @@
 """
 import math
 import numpy as np
-from collections import namedtuple
+from typing import NamedTuple
+
 import rayoptics.optical.model_constants as mc
 from rayoptics.coord_geometry_types import V2d
 from rayoptics.typing import Path
 from rayoptics.parax.idealimager import ideal_imager_setup
 from rayoptics.util import misc_math
 
-ParaxData = namedtuple('ParaxData', ['ax_ray', 'pr_ray', 'fod'])
-ParaxData.ax_ray.__doc__ = "axial marginal ray data, y, u, i"
-ParaxData.pr_ray.__doc__ = "chief ray data, y, u, i"
-ParaxData.fod.__doc__ = "instance of :class:`~.FirstOrderData`"
 
+class ParaxData(NamedTuple):
+    """ tuple grouping together paraxial rays and first order properties
 
-""" tuple grouping together paraxial rays and first order properties
+        Attributes:
+            ax_ray: axial marginal ray data, y, u, i
+            pr_ray: chief ray data, y, u, i
+            fod: instance of :class:`~.FirstOrderData`
+    """
+    ax_ray: list[tuple[float, float, float]]
+    pr_ray: list[tuple[float, float, float]]
+    fod: 'FirstOrderData'
 
-    Attributes:
-        ax_ray: axial marginal ray data, y, u, i
-        pr_ray: chief ray data, y, u, i
-        fod: instance of :class:`~.FirstOrderData`
-"""
 
 
 class FirstOrderData:

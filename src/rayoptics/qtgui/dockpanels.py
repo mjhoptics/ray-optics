@@ -7,7 +7,7 @@
 .. codeauthor: Michael J. Hayford
 """
 
-from collections import namedtuple
+from typing import NamedTuple
 
 from PySide6 import QtCore
 from PySide6.QtCore import Qt
@@ -16,7 +16,11 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QLineEdit,
                                QDockWidget, QFormLayout, QWidget)
 
 
-PanelInfo = namedtuple('PanelInfo', ['dock', 'panel_widget', 'menu_action'])
+class PanelInfo(NamedTuple):
+    dock: QDockWidget
+    panel_widget: QWidget
+    menu_action: QtGui.QAction
+
 
 panels = {}
 
