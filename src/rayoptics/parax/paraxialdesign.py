@@ -12,7 +12,7 @@ from itertools import zip_longest
 import numpy as np
 
 from typing import NamedTuple, Optional
-from rayoptics.typing import SeqPath
+from rayoptics.seq import SeqPath
 from rayoptics.coord_geometry_types import V2d, Vec2d
 import rayoptics.optical.model_constants as mc
 
@@ -36,6 +36,7 @@ class SeqMapping(NamedTuple):
 
 
 class ZTWPwr(NamedTuple):
+    """ unit Lagrange Invariant diagram data"""
     Z: list[Vec2d]
     T: list[float]
     W: list[Vec2d]
@@ -890,7 +891,8 @@ class ParaxialModel():
         seq_model.gaps[-1].thi += pim
 
     # --- calculations
-    def compute_principle_points_from_dgm(self, idx_os=0, idx_is=-2):
+    def compute_principal_points_from_dgm(self, idx_os=0, idx_is=-2
+                                          ) -> fo.PrincipalPoints:
         """ Calculate focal points and principal points.
 
         Args:
@@ -904,16 +906,16 @@ class ParaxialModel():
             - efl: effective focal length
             - fl_obj: object space focal length, f
             - fl_img: image space focal length, f'
-            - pp1: distance from the 1st interface to the front principle plane
-            - ppk: distance from the last interface to the rear principle plane
-            - pp_sep: distance from the front principle plane to the rear 
-                    principle plane
+            - pp1: distance from the 1st interface to the front principal plane
+            - ppk: distance from the last interface to the rear principal plane
+            - pp_sep: distance from the front principal plane to the rear 
+                    principal plane
             - ffl: front focal length, distance from the 1st interface to the 
                 front focal point
             - bfl: back focal length, distance from the last interface to the back
                 focal point
         """
-        pp_info = compute_principle_points_from_dgm(self.ztwp[0], 
+        pp_info = compute_principal_points_from_dgm(self.ztwp[0], 
                                                     self.sys, 
                                                     self.opt_inv, 
                                                     idx_os, idx_is)
@@ -994,7 +996,7 @@ class ParaxialModel():
         Ti = cross2d(z2, z1)
         Wi = (z2 - z1)/Ti
 
-        pp_info = self.compute_principle_points_from_dgm()
+        pp_info = self.compute_principal_points_from_dgm()
         power, efl, fl_obj, fl_img, pp1, ppk, pp_sep, ffl, bfl = pp_info
         T_pp1 = pp1 * opt_inv
         To_new = To - T_pp1
@@ -1504,7 +1506,8 @@ def calc_object_and_pupil_from_dgm(Z, idx: int):
     return y_star, ybar_star
 
 
-def compute_principle_points_from_dgm(Z, sys, opt_inv, idx_os=0, idx_is=-2):
+def compute_principal_points_from_dgm(Z, sys, opt_inv, idx_os=0, 
+                                      idx_is=-2) -> fo.PrincipalPoints:
     """ Calculate focal points and principal points.
 
     Args:
@@ -1521,9 +1524,9 @@ def compute_principle_points_from_dgm(Z, sys, opt_inv, idx_os=0, idx_is=-2):
         - efl: effective focal length
         - fl_obj: object space focal length, f
         - fl_img: image space focal length, f'
-        - pp1: distance from the 1st interface to the front principle plane
-        - ppk: distance from the last interface to the rear principle plane
-        - pp_sep: distance from the front principle plane to the rear principle plane
+        - pp1: distance from the 1st interface to the front principal plane
+        - ppk: distance from the last interface to the rear principal plane
+        - pp_sep: distance from the front principal plane to the rear principal plane
         - ffl: front focal length, distance from the 1st interface to the front focal point
         - bfl: back focal length, distance from the last interface to the back focal point
     """
@@ -1563,7 +1566,8 @@ def compute_principle_points_from_dgm(Z, sys, opt_inv, idx_os=0, idx_is=-2):
     bfl = ppk + fl_img
     pp_sep = oal() - pp1 + ppk
 
-    pp_info = power, efl, fl_obj, fl_img, pp1, ppk, pp_sep, ffl, bfl
+    pp_info = fo.PrincipalPoints(power, efl, fl_obj, fl_img, 
+                                 pp1, ppk, pp_sep, ffl, bfl)
     # print(f"efl={pp_info[0]:8.4f}, ffl={pp_info[3]:8.4f}, bfl={pp_info[4]:8.4f}, "
     #       f"pp1={pp_info[1]:8.4f}, ppk={pp_info[2]:8.4f}")
     return pp_info

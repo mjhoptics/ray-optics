@@ -12,10 +12,11 @@ from numpy import sqrt
 from rayoptics.util import misc_math
 from abc import abstractmethod
 
-from typing import Optional
-from rayoptics.typing import Z_DIR
+from typing import Optional, Literal
+from rayoptics.seq import Z_DIR
 from rayoptics.coord_geometry_types import V2d, Vec2d, Vec3d, Dir3d
 
+type InteractMode = Literal['transmit', 'reflect', 'dummy', 'phantom']
 
 class Interface:
     """Basic part of a sequential model
@@ -40,9 +41,9 @@ class Interface:
         decenter: :class:`~rayoptics.elem.surface.DecenterData` for the interface, if specified
         max_aperture: the maximum aperture radius on the interface
     """
-    def __init__(self, interact_mode='transmit', delta_n=0.0,
+    def __init__(self, interact_mode: InteractMode='transmit', delta_n=0.0,
                  max_ap=1.0, decenter=None, phase_element=None, **kwargs):
-        self.interact_mode: str = interact_mode
+        self.interact_mode: InteractMode = interact_mode
         self.delta_n: float = delta_n
         self.decenter = decenter
         self.max_aperture: float = max_ap

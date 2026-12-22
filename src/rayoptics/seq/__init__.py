@@ -39,3 +39,17 @@
           :mod:`~.twoconicmirrors`
 
 """
+from typing import Literal, NamedTuple, Iterator
+from rayoptics.coord_geometry_types import Tfm3d
+
+type Z_DIR = Literal[-1, 1]
+
+class PathSeg(NamedTuple):
+    ifc: 'Interface'
+    gap: 'Gap'
+    lcl_tfrm: Tfm3d | None
+    rndx: float
+    z_dir: Z_DIR
+
+type SeqPath = list[PathSeg]
+type SeqPathIter = Iterator[PathSeg]

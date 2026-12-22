@@ -19,22 +19,23 @@
     The overall optical model is managed by the :class:`~.OpticalModel` class
 """
 
-from collections import namedtuple
+from typing import NamedTuple
+from rayoptics.coord_geometry_types import Vec3d, Dir3d
 
-RayResult = namedtuple('RayResult', ['pkg', 'err'])
-RayResult.__doc__ = "A RayPkg and either a RayError or None"
-RayResult.pkg.__doc__ = "a RayPkg"
-RayResult.err.__doc__ = "a RayError or None, if success"
+class RaySeg(NamedTuple):
+    "ray intersection and transfer data"
+    p: Vec3d
+    d: Dir3d
+    dst: float
+    nrml: Dir3d
 
-RayPkg = namedtuple('RayPkg', ['ray', 'op', 'wvl'])
-RayPkg.__doc__ = "Ray and optical path length, plus wavelength"
-RayPkg.ray.__doc__ = "list of RaySegs"
-RayPkg.op.__doc__ = "optical path length between pupils"
-RayPkg.wvl.__doc__ = "wavelength (in nm) that the ray was traced in"
+class RayPkg(NamedTuple):
+    "Ray data, optical path length, and ray trace wavelength"
+    ray: list[RaySeg]
+    op: float
+    wvl: float
 
-RaySeg = namedtuple('RaySeg', ['p', 'd', 'dst', 'nrml'])
-RaySeg.__doc__ = "ray intersection and transfer data"
-RaySeg.p.__doc__ = "the point of incidence"
-RaySeg.d.__doc__ = "ray direction cosine following the interface"
-RaySeg.dst.__doc__ = "geometric distance to next point of incidence"
-RaySeg.nrml.__doc__ = "surface normal vector at the point of incidence"
+class RayResult(NamedTuple):
+    "A RayPkg and either a RayError or None"
+    pkg: RayPkg
+    err: 'TraceError' | None

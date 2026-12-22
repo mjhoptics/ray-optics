@@ -8,15 +8,14 @@
 .. codeauthor: Michael J. Hayford
 """
 
-from collections import namedtuple
 from copy import deepcopy
 from itertools import zip_longest
 from packaging import version
 
 from abc import abstractmethod
-from typing import Optional, Protocol, ClassVar, Any, runtime_checkable
-from rayoptics.typing import SeqPath
-from rayoptics.coord_geometry_types import Tfm3d
+from typing import (Optional, Protocol, NamedTuple, ClassVar, 
+                    Literal, Any, runtime_checkable)
+from rayoptics.coord_geometry_types import Tfm3d, Vec3d, Mat3d
 
 from math import sqrt
 import numpy as np
@@ -34,6 +33,7 @@ from rayoptics.elem import transform as trns
 from rayoptics.seq.gap import Gap
 from rayoptics.seq.medium import decode_medium
 
+from rayoptics.seq import PathSeg, SeqPath
 from rayoptics.seq.sequential import SequentialModel
 from rayoptics.seq.interface import Interface
 
@@ -45,21 +45,20 @@ import opticalglass.glassfactory as gfact  # type: ignore
 from opticalglass.modelglass import ModelGlass  # type: ignore
 from opticalglass import opticalmedium as om
 
-GraphicsHandle = namedtuple('GraphicsHandle', ['polydata', 'tfrm', 'polytype',
-                                               'color'], defaults=(None,))
-GraphicsHandle.polydata.__doc__ = "poly data in local coordinates"
-GraphicsHandle.tfrm.__doc__ = "global transformation for polydata"
-GraphicsHandle.polytype.__doc__ = "'polygon' (for filled) or 'polyline'"
-GraphicsHandle.color.__doc__ = "RGBA for the polydata or None for default"
 
+class GraphicsHandle(NamedTuple):
+    """ tuple grouping together graphics rendering data
 
-""" tuple grouping together graphics rendering data
-
-    Attributes:
-        polydata: poly data in local coordinates
-        tfrm: global transformation for polydata
-        polytype: 'polygon' (for filled) or 'polyline'
-"""
+        Attributes:
+            polydata: poly data in local coordinates
+            tfrm: global transformation for polydata
+            polytype: 'polygon' (for filled) or 'polyline'
+            color: RGBA for the polydata or None for default
+    """
+    polydata: Any
+    tfrm: Tfm3d
+    polytype: Literal['polygon', 'polyline', 'vertex']
+    color: Optional[tuple[int, int, int, int]] = None
 
 rot_around_x = np.array([[1, 0, 0], [0, -1, 0], [0, 0, -1]])
 rot_around_y = np.array([[-1, 0, 0], [0, 1, 0], [0, 0, -1]])
@@ -836,7 +835,7 @@ class Part(Protocol):
         raise NotImplementedError
 
 
-def do_flip_with_part_list(part_list: list[Part], flip_pt_tfrm) -> None:
+def do_flip_with_part_list(part_list: list[Part], flip_pt_tfrm: Tfm3d) -> None:
     """Flip a list of parts around a flip_pt. """
 
     r_asm, flip_pt = flip_pt_tfrm
@@ -882,7 +881,8 @@ class Element(Part):
     serial_number = 0
     default_ele_token = 'lens'
 
-    def __init__(self, sg_def=None, ele_def_pkg=None, tfrm=None, 
+    def __init__(self, sg_def=None, ele_def_pkg=None, 
+                 tfrm: Optional[Tfm3d]=None,
                  idx=0, idx2=1, sd=1., label=None):
         if label is None:
             Element.serial_number += 1
@@ -890,9 +890,9 @@ class Element(Part):
         else:
             self.label = label
         if tfrm is not None:
-            self.tfrm = tfrm
+            self.tfrm: Tfm3d = tfrm
         else:
-            self.tfrm = (np.identity(3), np.array([0., 0., 0.]))
+            self.tfrm: Tfm3d = Tfm3d(np.identity(3), np.array([0., 0., 0.]))
 
         self.z_dir = 1
         if sg_def is not None:
@@ -1019,7 +1019,8 @@ class Element(Part):
 
     def seq(self, **kwargs) -> SeqPath:
         rndx = self.gap.medium.rindex('d')
-        return [[self.s1, self.gap, None, rndx, 1], [self.s2, None, None, 1, 1]]
+        return [PathSeg(self.s1, self.gap, None, rndx, 1), 
+                PathSeg(self.s2, None, None, 1, 1)]
 
     def tree(self, **kwargs):
         """Build tree linking sequence to element model. """
@@ -1095,12 +1096,12 @@ class Element(Part):
         r, t = self.tfrm
         thi = self.gap.thi
         if self.is_flipped:
-            r_new = np.matmul(rot_around_y, r).T
-            t_new = t - np.matmul(r_new, np.array([0, 0, thi]))
+            r_new: Mat3d = np.matmul(rot_around_y, r).T
+            t_new: Vec3d = t - np.matmul(r_new, np.array([0, 0, thi]))
         else:
-            t_new = t + np.matmul(r, np.array([0, 0, thi]))
-            r_new = np.matmul(r, rot_around_y)
-        self.tfrm = r_new, t_new
+            t_new: Vec3d = t + np.matmul(r, np.array([0, 0, thi]))
+            r_new: Mat3d = np.matmul(r, rot_around_y)
+        self.tfrm = Tfm3d(r_new, t_new)
 
     def update_size(self):
         extents = np.union1d(self.s1.get_y_aperture_extent(),
@@ -1306,7 +1307,7 @@ class SurfaceInterface(Part):
         self.profile = self.s.profile
 
     def seq(self, **kwargs) -> SeqPath:
-        return [[self.s, None, None, 1, 1]]
+        return [PathSeg(self.s, None, None, 1, 1)]
     
     def tree(self, **kwargs):
         default_label_prefix = kwargs.get('default_label_prefix', 'S')
@@ -1478,7 +1479,7 @@ class Mirror(SurfaceInterface):
         return thi
 
     def seq(self, **kwargs) -> SeqPath:
-        return [[self.s, None, None, -1, -1]] # type: ignore
+        return [PathSeg(self.s, None, None, -1, -1)]
 
     def tree(self, **kwargs):
         kwargs['default_label_prefix'] = 'M'
@@ -1746,20 +1747,20 @@ class CementedElement(Part):
             for i, sg in enumerate(zip_longest(ifcs, gaps)):
                 s, gap = sg
                 rndx = gap.medium.rindex('d') if gap is not None else 1
-                seq_seg_list.append([s, gap, None, rndx, 1])
+                seq_seg_list.append(PathSeg(s, gap, None, rndx, 1))
 
         elif self.ele_token == 'mangin':
             for i, gap in enumerate(gaps):
                 rndx = gap.medium.rindex('d') if gap is not None else 1
-                seq_seg_list.append([ifcs[i], gap, None, rndx, 1])
+                seq_seg_list.append(PathSeg(ifcs[i], gap, None, rndx, 1))
 
-            seq_seg_list.append([ifcs[i+1], gap, None, -rndx, -1])         
+            seq_seg_list.append(PathSeg(ifcs[i+1], gap, None, -rndx, -1))
 
             for i, sg in enumerate(zip_longest(ifcs[len(ifcs)-2::-1], 
                                                gaps[len(gaps)-2::-1])):
                 s, gap = sg
                 rndx = gap.medium.rindex('d') if gap is not None else -1
-                seq_seg_list.append([s, gap, None, rndx, -1])
+                seq_seg_list.append(PathSeg(s, gap, None, rndx, -1))
 
         return seq_seg_list
     
@@ -2176,7 +2177,7 @@ class ThinElement(Part):
     
     def seq(self, **kwargs) -> SeqPath:
         tl_ifc = self.intrfc
-        return [[tl_ifc, None, None, tl_ifc.ref_index, 1]]
+        return [PathSeg(tl_ifc, None, None, tl_ifc.ref_index, 1)]
 
     def tree(self, **kwargs):
         default_tag = '#element#thinlens'
@@ -2343,7 +2344,7 @@ class DummyInterface(Part):
         self.profile = self.ref_ifc.profile
 
     def seq(self, **kwargs) -> SeqPath:
-        return [[self.ref_ifc, None, None, 1, 1]]
+        return [PathSeg(self.ref_ifc, None, None, 1, 1)]
     
     def tree(self, **kwargs):
         default_tag = '#dummyifc'
@@ -2535,7 +2536,7 @@ class Space(Part):
 
     def seq(self, **kwargs) -> SeqPath:
         rndx = self.gaps[0].medium.rindex('d')
-        return [[None, self.gaps[0], None, rndx, 1]]
+        return [PathSeg(None, self.gaps[0], None, rndx, 1)]
     
     def tree(self, **kwargs):
         default_label_prefix = kwargs.get('default_label_prefix', 'SP')
@@ -2695,7 +2696,7 @@ class AirGap(Space):
                                 profile_dict, parts_dict)
 
     def seq(self, **kwargs) -> SeqPath:
-        return [[None, self.gaps[0], None, 1, 1]]
+        return [PathSeg(None, self.gaps[0], None, 1, 1)]
         
     def tree(self, **kwargs):
         kwargs['default_label_prefix'] = 'AG'
@@ -2716,7 +2717,8 @@ class Assembly(Part):
     serial_number = 0
     default_ele_token = 'asm'
 
-    def __init__(self, part_list, idx=0, tfrm=None, label=None):
+    def __init__(self, part_list, idx=0, 
+                 tfrm: Optional[Tfm3d]=None, label=None):
         if label is None:
             Assembly.serial_number += 1
             self.label = Assembly.label_format.format(Assembly.serial_number)
@@ -2724,9 +2726,9 @@ class Assembly(Part):
             self.label = label
 
         if tfrm is not None:
-            self.tfrm = tfrm
+            self.tfrm: Tfm3d = tfrm
         else:
-            self.tfrm = (np.identity(3), np.array([0., 0., 0.]))
+            self.tfrm: Tfm3d = Tfm3d(np.identity(3), np.array([0., 0., 0.]))
 
         self.parts = [p for p in part_list]
         self.idx = idx
@@ -2827,7 +2829,7 @@ class Assembly(Part):
         idxs = self.idx_list()
         idx1, idx2 = idxs[0], idxs[-1]
         flip_pt = 0.5*(sm.gbl_tfrms[idx2][1] + sm.gbl_tfrms[idx1][1])
-        flip_pt_tfrm = sm.gbl_tfrms[idx1][0], flip_pt
+        flip_pt_tfrm = Tfm3d(sm.gbl_tfrms[idx1][0], flip_pt)
         do_flip_with_part_list(self.parts, flip_pt_tfrm)
 
     def update_size(self):

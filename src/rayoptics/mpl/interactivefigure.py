@@ -9,7 +9,7 @@
 """
 
 import logging
-from collections import namedtuple
+from typing import NamedTuple
 
 import numpy as np
 from matplotlib import collections
@@ -27,17 +27,16 @@ from rayoptics.util import misc_math
 
 logger = logging.getLogger(__name__)
 
-SelectInfo = namedtuple('SelectInfo', ['artist', 'info'])
-SelectInfo.artist.__doc__ = "the artist"
-SelectInfo.info.__doc__ = "a dictionary of artist specific details of selection"
+class SelectInfo(NamedTuple):
+    """ tuple grouping together an artist and info returned from contains(event)
 
+        Attributes:
+            artist: the artist
+            info: a dictionary of artist specific details of selection
+    """
+    artist: object
+    info: dict
 
-""" tuple grouping together an artist and info returned from contains(event)
-
-    Attributes:
-        artist: the artist
-        info: a dictionary of artist specific details of selection
-"""
 
 def artist_str(a):
     shape, handle = a.shape
