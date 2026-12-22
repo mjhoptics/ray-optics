@@ -5,3 +5,4 @@ rayoptics.raytr.opticalspec module
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index: PupilSpec

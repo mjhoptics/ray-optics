@@ -5,3 +5,5 @@ rayoptics.elem.elements module
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index: GraphicsHandle
+   

@@ -5,3 +5,4 @@ rayoptics.oprops.doe module
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index: DiffractionGrating
