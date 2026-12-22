@@ -19,11 +19,11 @@
 from math import sqrt
 import numpy as np
 
-from rayoptics.typing import SeqPath, RaySeg
+from rayoptics.seq import SeqPath
 from rayoptics.coord_geometry_types import Vec3d, Dir3d, Ray3d
 from rayoptics.optical import model_constants as mc
 
-from . import RayPkg
+from . import RayPkg, RaySeg
 from .trace import trace_base
 from .waveabr import eic_distance, transfer_to_exit_pupil
 

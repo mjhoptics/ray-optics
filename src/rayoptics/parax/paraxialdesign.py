@@ -12,7 +12,7 @@ from itertools import zip_longest
 import numpy as np
 
 from typing import NamedTuple, Optional
-from rayoptics.typing import SeqPath
+from rayoptics.seq import SeqPath
 from rayoptics.coord_geometry_types import V2d, Vec2d
 import rayoptics.optical.model_constants as mc
 
@@ -36,6 +36,7 @@ class SeqMapping(NamedTuple):
 
 
 class ZTWPwr(NamedTuple):
+    """ unit Lagrange Invariant diagram data"""
     Z: list[Vec2d]
     T: list[float]
     W: list[Vec2d]

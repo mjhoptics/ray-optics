@@ -11,10 +11,8 @@ import logging
 from functools import lru_cache
 from typing import Optional, Sequence
 
-from anytree import Node
-
 import rayoptics.optical.model_constants as mc
-from rayoptics.typing import SeqPath, Path, Z_DIR
+from . import Z_DIR, SeqPath
 from rayoptics.coord_geometry_types import Tfm3d
 
 from rayoptics.elem import surface
@@ -36,6 +34,7 @@ from math import copysign, sqrt
 from rayoptics.util.misc_math import isanumber
 
 logger = logging.getLogger(__name__)
+
 
 class SequentialModel:
     """ Manager class for a sequential optical model
@@ -146,7 +145,7 @@ class SequentialModel:
     def get_num_surfaces(self) -> int:
         return len(self.ifcs)
 
-    def path(self, wl=None, start=None, stop=None, step=1) -> Path:
+    def path(self, wl=None, start=None, stop=None, step=1) -> SeqPathIter:
         """ returns an iterable path tuple for a range in the sequential model
 
         Args:
@@ -201,7 +200,7 @@ class SequentialModel:
                                      self.z_dir[start:stop:step])
         return list(path)
 
-    def reverse_path(self, start: int, stop=None, step=-1, wl=None) -> Path:
+    def reverse_path(self, start: int, stop=None, step=-1, wl=None) -> SeqPathIter:
         """ returns an iterable path tuple for a range in the sequential model
     
         Args:

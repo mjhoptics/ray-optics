@@ -13,7 +13,7 @@ from typing import NamedTuple
 
 import rayoptics.optical.model_constants as mc
 from rayoptics.coord_geometry_types import V2d
-from rayoptics.typing import Path
+from rayoptics.seq import SeqPathIter
 from rayoptics.parax.idealimager import ideal_imager_setup
 from rayoptics.util import misc_math
 
@@ -242,7 +242,7 @@ def paraxial_trace(path, start, start_yu, start_yu_bar):
     return p_ray, p_ray_bar
 
 
-def paraxial_trace_ynu(path: Path, n_before: float, 
+def paraxial_trace_ynu(path: SeqPathIter, n_before: float, 
                        start_ynu: V2d, start_ynu_bar: V2d) -> tuple[list[V2d], list[V2d]]:
     """ Trace paraxial ynu & ynu_bar rays """
     ynu_ray = []
