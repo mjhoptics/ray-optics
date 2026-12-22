@@ -29,7 +29,7 @@
 from math import sqrt
 import numpy as np
 
-from typing import Optional
+from typing import Literal, Optional
 from rayoptics.coord_geometry_types import V2d, Vec3d, Mat3d, Tfm3d
 
 from rayoptics.seq import interface
@@ -270,6 +270,7 @@ class Surface(interface.Interface):
     def normal(self, p):
         return self.profile.normal(p)
 
+type DCenterTypes = Literal['decenter', 'reverse', 'dec and return', 'bend']
 
 class DecenterData():
     """ Maintains data and actions for position and orientation changes.
@@ -280,9 +281,9 @@ class DecenterData():
         - 'bend':  used for fold mirrors, orientation applied before and after surface
 
     """
-
-    def __init__(self, dtype, x=0., y=0., alpha=0., beta=0., gamma=0.):
-        self._dtype: str = dtype
+    def __init__(self, dtype: DCenterTypes, x: float=0., y: float=0., 
+                 alpha: float=0., beta: float=0., gamma: float=0.):
+        self._dtype: DCenterTypes = dtype
         # x, y, z vertex decenter
         self.dec: Vec3d = np.array([x, y, 0.])
         # alpha, beta, gamma euler angles
@@ -302,11 +303,11 @@ class DecenterData():
         return o_str
 
     @property
-    def dtype(self) -> str:
+    def dtype(self) -> DCenterTypes:
         return self._dtype
 
     @dtype.setter
-    def dtype(self, value: str):
+    def dtype(self, value: DCenterTypes):
         self._dtype = value
 
     def update(self):
@@ -321,20 +322,20 @@ class DecenterData():
 
     def tform_before_surf(self) -> Tfm3d:
         if self.dtype != 'reverse':
-            return self.rot_mat, self.dec
+            return Tfm3d(self.rot_mat, self.dec)
         else:
-            return None, np.array([0., 0., 0.])
+            return Tfm3d(None, np.array([0., 0., 0.]))
 
     def tform_after_surf(self) -> Tfm3d:
         if self.dtype == 'reverse' or self.dtype == 'dec and return':
             rt = self.rot_mat
             if self.rot_mat is not None:
                 rt = self.rot_mat.transpose()
-            return rt, -self.dec
+            return Tfm3d(rt, -self.dec)
         elif self.dtype == 'bend':
-            return self.rot_mat, np.array([0., 0., 0.])
+            return Tfm3d(self.rot_mat, np.array([0., 0., 0.]))
         else:
-            return None, np.array([0., 0., 0.])
+            return Tfm3d(None, np.array([0., 0., 0.]))
 
 
 class Aperture():
