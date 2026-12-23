@@ -19,7 +19,7 @@
 from math import sqrt
 import numpy as np
 
-from rayoptics.seq import SeqPath
+from rayoptics.seq import SeqPath, Z_DIR
 from rayoptics.coord_geometry_types import Vec3d, Dir3d, Ray3d
 from rayoptics.optical import model_constants as mc
 
@@ -32,7 +32,7 @@ from rayoptics.elem.transform import (transform_before_surface,
                                       transform_after_surface)
 
 
-def eic_distance_from_axis(r: Ray3d, z_dir: int) -> float:
+def eic_distance_from_axis(r: Ray3d, z_dir: Z_DIR) -> float:
     """ calculate equally inclined chord distance between a ray and the axis
 
     Args:
@@ -90,10 +90,10 @@ def calc_delta_op_via_eic(ray: list[RaySeg], path: SeqPath):
         #     current coord system.
         b4_pt, b4_dir = transform_before_surface(surf[mc.Intfc],
                                                  (inc_pt, before_dir))
-        e = eic_distance_from_axis((inc_pt, b4_dir), z_dir_before)
+        e = eic_distance_from_axis(Ray3d(inc_pt, b4_dir), z_dir_before)
 
         # 2) the after coords are already in the current coord system.
-        ep = eic_distance_from_axis((inc_pt, after_dir), z_dir_after)
+        ep = eic_distance_from_axis(Ray3d(inc_pt, after_dir), z_dir_after)
         
         print(" ")
         print(f"before pt{i}: {inc_pt} -> {b4_pt}")
@@ -156,10 +156,10 @@ def eic_path_accumulation(ray, rndx, lcl_tfrms, z_dir):
         z_dir_after = z_dir[i] if i < img_idx else z_dir[-1]
 
         inc_pt = ray[i][0]
-        eic_dst_before = eic_distance_from_axis((inc_pt, b4_dir), z_dir_before)
+        eic_dst_before = eic_distance_from_axis(Ray3d(inc_pt, b4_dir), z_dir_before)
 
         after_dir = ray[i][1]
-        eic_dst_after = eic_distance_from_axis((inc_pt, after_dir),
+        eic_dst_after = eic_distance_from_axis(Ray3d(inc_pt, after_dir),
                                                z_dir_after)
 
         # Per `Hopkins, 1981 <https://dx.doi.org/10.1080/713820605>`_, the
@@ -245,13 +245,13 @@ def wave_abr_full_calc_HHH(opm, fod, fld, wvl, foc, path,
     k = -2  # last interface in sequence
 
     # eq 3.12
-    e1 = eic_distance((ray[1][mc.p], ray[0][mc.d]),
-                      (chief_ray[1][mc.p], chief_ray[0][mc.d]))
+    e1 = eic_distance(Ray3d(ray[1][mc.p], ray[0][mc.d]),
+                      Ray3d(chief_ray[1][mc.p], chief_ray[0][mc.d]))
     # eq 3.13
-    ekp = eic_distance((ray[k][mc.p], ray[k][mc.d]),
-                       (chief_ray[k][mc.p], chief_ray[k][mc.d]))
+    ekp = eic_distance(Ray3d(ray[k][mc.p], ray[k][mc.d]),
+                       Ray3d(chief_ray[k][mc.p], chief_ray[k][mc.d]))
 
-    b4_pt, b4_dir = transform_after_surface(ifc, (ray[k][mc.p], ray[k][mc.d]))
+    b4_pt, b4_dir = transform_after_surface(ifc, Ray3d(ray[k][mc.p], ray[k][mc.d]))
     dst = ekp - cr_exp_dist
     eic_exp_pt = b4_pt - dst*b4_dir
     p_coord = eic_exp_pt - cr_exp_pt
@@ -287,8 +287,8 @@ def setup_canonical_coords(opt_model, fld, wvl, image_pt=None):
     # cr_exp_pt: E upper bar prime: pupil center for pencils from Q
     # cr_exp_pt, cr_b4_dir, cr_dst
     cr_exp_seg = transfer_to_exit_pupil(seq_model.ifcs[-2],
-                                        (cr.ray[-2][mc.p],
-                                         cr.ray[-2][mc.d]),
+                                        Ray3d(cr.ray[-2][mc.p],
+                                              cr.ray[-2][mc.d]),
                                          fod.exp_dist)
     cr_exp_pt = cr_exp_seg[mc.p]
     cr_exp_dist = cr_exp_seg[mc.dst]

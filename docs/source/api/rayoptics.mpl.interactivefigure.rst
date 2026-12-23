@@ -5,3 +5,4 @@ rayoptics.mpl.interactivefigure module
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index: SelectInfo

@@ -5,3 +5,4 @@ rayoptics.parax.firstorder module
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index: FirstOrderData

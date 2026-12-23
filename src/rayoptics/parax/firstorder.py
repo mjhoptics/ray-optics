@@ -41,12 +41,9 @@ class PrincipalPoints(NamedTuple):
         - fl_img: image space focal length, f'
         - pp1: distance from the 1st interface to the front principal plane
         - ppk: distance from the last interface to the rear principal plane
-        - pp_sep: distance from the front principal plane to the rear 
-                  principal plane
-        - ffl: front focal length, distance from the 1st interface to the 
-               front focal point
-        - bfl: back focal length, distance from the last interface to the back
-               focal point
+        - pp_sep: distance from the front principal plane to the rear rincipal plane
+        - ffl: front focal length, distance from the 1st interface to the front focal point
+        - bfl: back focal length, distance from the last interface to the back focal point
     """
     power: float
     efl: float

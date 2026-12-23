@@ -12,7 +12,7 @@ from functools import lru_cache
 from typing import Optional, Sequence
 
 import rayoptics.optical.model_constants as mc
-from . import Z_DIR, SeqPath
+from . import Z_DIR, SeqPath, SeqPathIter
 from rayoptics.coord_geometry_types import Tfm3d
 
 from rayoptics.elem import surface

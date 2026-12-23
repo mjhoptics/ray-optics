@@ -21,6 +21,8 @@
 
 from typing import NamedTuple
 from rayoptics.coord_geometry_types import Vec3d, Dir3d
+from rayoptics.raytr.traceerror import TraceError
+
 
 class RaySeg(NamedTuple):
     "ray intersection and transfer data"
@@ -38,4 +40,4 @@ class RayPkg(NamedTuple):
 class RayResult(NamedTuple):
     "A RayPkg and either a RayError or None"
     pkg: RayPkg
-    err: 'TraceError' | None
+    err: TraceError | None

@@ -5,3 +5,4 @@ rayoptics.parax.diagram module
    :members:
    :undoc-members:
    :show-inheritance:
+   :no-index: AddReplaceElementAction
