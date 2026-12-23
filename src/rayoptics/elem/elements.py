@@ -58,7 +58,7 @@ class GraphicsHandle(NamedTuple):
     polydata: Any
     tfrm: Tfm3d
     polytype: Literal['polygon', 'polyline', 'vertex']
-    color: Optional[tuple[int, int, int, int]] = None
+    color: tuple[int, int, int, int] | None = None
 
 rot_around_x = np.array([[1, 0, 0], [0, -1, 0], [0, 0, -1]])
 rot_around_y = np.array([[-1, 0, 0], [0, 1, 0], [0, 0, -1]])
