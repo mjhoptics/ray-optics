@@ -120,8 +120,11 @@ def iterate_ray(opt_model, ifcx, xy_target, fld, wvl, **kwargs):
     If the iteration fails, a TraceError will be raised
     """
     rr = None
+    # (miss, aim, rr) of the iterate closest to xy_target whose ray reached
+    # ifcx: used if the solver raises because a later trial ray fails
+    best = None
     def y_stop_coordinate(y1, *args):
-        nonlocal rr
+        nonlocal rr, best
         seq_model, ifcx, pt0, obj2enp_dist, wvl, y_target, not_wa = args
         pt1 = np.array([0., y1, obj2enp_dist])
         dir0 = normalize(pt1 - pt0)
@@ -130,18 +133,16 @@ def iterate_ray(opt_model, ifcx, xy_target, fld, wvl, **kwargs):
             dir0 = -dir0
 
         rr = trace_ray_skeleton(rt.trace, seq_model, pt0, dir0, wvl)
-        if rr.err is None:
-            final_coord = rr.pkg.ray[ifcx][mc.p]
-        else:
-            if rr.err.surf < ifcx:
-                raise rr.err
-            final_coord = np.array([0., 0., 0.])
+        final_coord = coord_at_ifc(rr, ifcx)
 
         y_ray = final_coord[1]
+        miss = abs(y_ray - y_target)
+        if best is None or miss < best[0]:
+            best = (miss, y1, rr)
         return y_ray - y_target
 
     def surface_coordinate(coord, *args):
-        nonlocal rr
+        nonlocal rr, best
         seq_model, ifcx, pt0, dist, wvl, target, not_wa = args
         pt1 = np.array([coord[0], coord[1], dist])
         dir0 = normalize(pt1 - pt0)
@@ -149,14 +150,12 @@ def iterate_ray(opt_model, ifcx, xy_target, fld, wvl, **kwargs):
             dir0 = -dir0
 
         rr = trace_ray_skeleton(rt.trace, seq_model, pt0, dir0, wvl)
-        if rr.err is None:
-            final_coord = rr.pkg.ray[ifcx][mc.p]
-        else:
-            if rr.err.surf < ifcx:
-                raise rr.err
-            final_coord = np.array([0., 0., 0.])
+        final_coord = coord_at_ifc(rr, ifcx)
         
         xy_ray = np.array([final_coord[0], final_coord[1]])
+        miss = np.linalg.norm(xy_ray - target)
+        if best is None or miss < best[0]:
+            best = (miss, np.array(coord, dtype=float), rr)
         return xy_ray - target
 
     seq_model = opt_model['seq_model']
@@ -187,7 +186,7 @@ def iterate_ray(opt_model, ifcx, xy_target, fld, wvl, **kwargs):
                     # print(rte)
                     start_y = results.root
                 except terr.TraceError:
-                    start_y = 0.0
+                    start_y, rr = best_iterate(best, 0.0, rr)
                 start_coords = np.array([0., start_y])
             else:
                 # do 2D iteration. epsfcn is a parameter increment,
@@ -200,7 +199,8 @@ def iterate_ray(opt_model, ifcx, xy_target, fld, wvl, **kwargs):
                                                 obj2enp_dist, wvl, 
                                                 xy_target, not_wa))
                 except terr.TraceError:
-                    start_coords = np.array([0., 0.])
+                    start_coords, rr = best_iterate(best, np.array([0., 0.]),
+                                                    rr)
         else:  # floating stop surface - use entrance pupil for aiming
             start_coords = np.array([0., 0.]) + xy_target
 
@@ -217,8 +217,11 @@ def iterate_ray_raw(pthlist, ifcx, xy_target, pt0, d0,
     If the iteration fails, a TraceError will be raised
     """
     rr = None
+    # (miss, aim, rr) of the iterate closest to xy_target whose ray reached
+    # ifcx: used if the solver raises because a later trial ray fails
+    best = None
     def y_stop_coordinate(y1, *args):
-        nonlocal rr
+        nonlocal rr, best
         pthlist, ifcx, pt0, obj2pup_dist, wvl, y_target, not_wa = args
         pt1 = np.array([0., y1, obj2pup_dist])
         dir0 = normalize(pt1 - pt0)
@@ -226,34 +229,30 @@ def iterate_ray_raw(pthlist, ifcx, xy_target, pt0, d0,
         if not_wa and dir0[2] * pthlist[0][mc.Zdir] < 0:
             dir0 = -dir0
 
-        rr = trace_ray_skeleton(rt.trace_raw, (iter(pthlist), pt0, dir0, wvl))
-        if rr.err is None:
-            final_coord = rr.pkg.ray[ifcx][mc.p]
-        else:
-            final_coord = np.array([0., 0., 0.])
-            if rr.err.surf < ifcx:
-                raise rr.err
+        rr = trace_ray_skeleton(rt.trace_raw, iter(pthlist), pt0, dir0, wvl)
+        final_coord = coord_at_ifc(rr, ifcx)
 
         y_ray = final_coord[1]
+        miss = abs(y_ray - y_target)
+        if best is None or miss < best[0]:
+            best = (miss, y1, rr)
         return y_ray - y_target
 
     def surface_coordinate(coord, *args):
-        nonlocal rr
+        nonlocal rr, best
         pthlist, ifcx, pt0, dist, wvl, target, not_wa = args
         pt1 = np.array([coord[0], coord[1], dist])
         dir0 = normalize(pt1 - pt0)
         if not_wa and dir0[2] * pthlist[0][mc.Zdir] < 0:
             dir0 = -dir0
 
-        rr = trace_ray_skeleton(rt.trace_raw, (iter(pthlist), pt0, dir0, wvl))
-        if rr.err is None:
-            final_coord = rr.pkg.ray[ifcx][mc.p]
-        else:
-            final_coord = np.array([0., 0., 0.])
-            if rr.err.surf < ifcx:
-                raise rr.err
+        rr = trace_ray_skeleton(rt.trace_raw, iter(pthlist), pt0, dir0, wvl)
+        final_coord = coord_at_ifc(rr, ifcx)
 
         xy_ray = np.array([final_coord[0], final_coord[1]])
+        miss = np.linalg.norm(xy_ray - target)
+        if best is None or miss < best[0]:
+            best = (miss, np.array(coord, dtype=float), rr)
         return xy_ray - target
 
     with warnings.catch_warnings():
@@ -275,7 +274,7 @@ def iterate_ray_raw(pthlist, ifcx, xy_target, pt0, d0,
                     # print(rte)
                     start_y = results.root
                 except terr.TraceError:
-                    start_y = 0.0
+                    start_y, rr = best_iterate(best, 0.0, rr)
                 start_coords = np.array([0., start_y])
             else:
                 # do 2D iteration. epsfcn is a parameter increment,
@@ -288,7 +287,8 @@ def iterate_ray_raw(pthlist, ifcx, xy_target, pt0, d0,
                                                 obj2pup_dist, wvl, 
                                                 xy_target, not_wa))
                 except terr.TraceError:
-                    start_coords = np.array([0., 0.])
+                    start_coords, rr = best_iterate(best, np.array([0., 0.]),
+                                                    rr)
         else:  # floating stop surface - use entrance pupil for aiming
             start_coords = np.array([0., 0.]) + xy_target
 
@@ -388,10 +388,15 @@ def secant_brentq(func, x0, args=(), tol=1.48e-8, maxiter=50,
                 logger.debug(f" secant_brentq: zero bracketed after {itr + 1} iterations, {funcalls} function calls")
                 break
 
-        if disp and q0 * q1 >= 0:
+        if q0 * q1 >= 0:
             msg = f"Failed to converge after {itr + 1} iterations, value is {p}."
             logger.debug(f" secant_brentq: {msg}")
-            raise RuntimeError(msg)
+            if disp:
+                raise RuntimeError(msg)
+            # like newton(disp=False), return the last estimate: brentq
+            # would raise a ValueError for an interval with no sign change
+            return _results_select(
+                full_output, (p, funcalls, itr + 1, _ECONVERR), method)
 
     results = brentq(func, p0, p1, args=args, xtol=tol, rtol=rtol, 
                      maxiter=maxiter, full_output=full_output, disp=disp)
@@ -600,6 +605,41 @@ def trace_ray_skeleton(rt_funct, *trace_args, **trace_kwargs):
     else:
         rr = RayResult(ray_pkg, None)
     return rr
+
+
+def coord_at_ifc(rr, ifcx):
+    """ Ray intersection point on ifc `ifcx`, or raise rr.err if the ray
+    didn't get there.
+
+    A TraceMissedSurfaceError at `ifcx` has no intersection point on `ifcx`,
+    so it is raised too. Other errors (e.g. TIR) at or after `ifcx` leave a
+    valid intersection point there, and the partial ray package holds it.
+    """
+    if rr.err is not None:
+        if isinstance(rr.err, terr.TraceMissedSurfaceError):
+            if rr.err.surf <= ifcx:
+                raise rr.err
+        elif rr.err.surf < ifcx:
+            raise rr.err
+    return rr.pkg.ray[ifcx][mc.p]
+
+
+def best_iterate(best, default, rr):
+    """ Fall back on the closest iterate when the solver gives up on a
+    TraceError.
+
+    A trial ray can fail after the iteration has, in effect, converged, e.g.
+    a secant step computed from 2 residuals that are both rounding noise can
+    be huge. The best iterate is far better than `default`, the paraxial
+    starting point.
+
+    Returns:
+        (aim, rr) of the best iterate, or (`default`, `rr`) if there is none
+    """
+    if best is None:
+        return default, rr
+    _, aim, best_rr = best
+    return aim, best_rr
 
 
 def log_results(find_real_enp):
@@ -837,7 +877,8 @@ def find_real_enp(opm, stop_idx, fld, wvl, eval_pkg, check_direction=True):
                 logger.debug(f"  fld: {fld.yv:3.1f}:   {t_prm_edge_a=:8.4f}  "
                     f"{t_prm_edge_b=:8.4f}  {t_prm_cntr=:8.4f}  "
                     f"{ht_at_stop=:10.2e}")
-                t_targ_0.t_prm = t_prm_b
+                # aim at the middle of the beam, the ray traced in rr
+                t_targ_0.t_prm = t_prm_cntr
                 return t_targ_0, rr
 
     # compute the straightline crossing pt given the interval
