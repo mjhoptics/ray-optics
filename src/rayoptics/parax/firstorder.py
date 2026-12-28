@@ -329,12 +329,13 @@ def compute_first_order(opt_model, stop, wvl, src_model=None):
             if pm.pr[0][mc.slp] == 0:
                 enp_dist = misc_math.infinity_guard(np.inf)
             else:
-                enp_dist = -pm.pr[1][mc.ht]/pm.pr[0][mc.slp]
+                # the parax_model rays have reduced slopes, n*u
+                enp_dist = -n_0*pm.pr[1][mc.ht]/pm.pr[0][mc.slp]
         elif (opt_model['analysis_results'] is not None
             and 'parax_data' in opt_model['analysis_results'] 
             and opt_model['analysis_results']['parax_data'] is not None):
                 pr = opt_model['analysis_results']['parax_data'].pr_ray
-                enp_dist = -pr[1][mc.ht]/(n_0*pr[0][mc.slp])
+                enp_dist = -pr[1][mc.ht]/pr[0][mc.slp]
         else:  # nothing pre-computed, assume 1st surface
             enp_dist = 0.0
             if misc_math.is_fuzzy_zero(sm.gaps[0].thi):
@@ -359,7 +360,8 @@ def compute_first_order(opt_model, stop, wvl, src_model=None):
         ybar1 = -bs1
         ubar1 = as1
         n_0 = sm.gaps[0].medium.rindex(wvl)
-        enp_dist = -ybar1/(n_0*ubar1)
+        # ubar1 is a reduced slope, n_0*u
+        enp_dist = -n_0*ybar1/ubar1
     else:
         as1 = p_ray[1][mc.ht]
         bs1 = q_ray[1][mc.ht]
@@ -484,7 +486,7 @@ def compute_first_order(opt_model, stop, wvl, src_model=None):
     fod.obj_ang = math.degrees(math.atan(pr_ray[0][mc.slp]))
     if pr_ray[0][mc.slp] != 0:
         nu_pr0 = n_0*pr_ray[0][mc.slp]
-        fod.enp_dist = -pr_ray[1][mc.ht]/nu_pr0
+        fod.enp_dist = -pr_ray[1][mc.ht]/pr_ray[0][mc.slp]
         fod.enp_radius = abs(fod.opt_inv/nu_pr0)
     else:
         fod.enp_dist = -1e10
