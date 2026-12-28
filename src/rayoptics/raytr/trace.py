@@ -665,9 +665,11 @@ def setup_pupil_coords(opt_model, fld, wvl, foc,
 
 def aim_chief_ray(opt_model, fld, wvl=None):
     """ aim chief ray at center of stop surface and save results on **fld** """
+    rt.num_raytrace_calls = 0
     seq_model = opt_model['seq_model']
     osp = opt_model['optical_spec']
     fod = opt_model['analysis_results']['parax_data'].fod
+    fov = fld.fov
     if wvl is None:
         wvl = seq_model.central_wavelength()
 
@@ -690,39 +692,63 @@ def aim_chief_ray(opt_model, fld, wvl=None):
             aim_info, rr = wideangle.find_real_z_enp(opt_model, stop_idx, fld, wvl)
 
         else:
-            xyz_selector = 0 if fld.y == 0 and not fld.x == 0 else 1
-            # The secant iteration converges fast and reaches aim points
-            # well away from the paraxial pupil, e.g. many pupil radii out
-            # for the oblique fields of wide angle zooms, where the window
-            # search of find_real_enp runs out of trials. find_real_enp is
-            # the fallback when no ray thru the stop center is found.
-            secant_aim, rr = aim_by_secant(opt_model, stop_idx, fld, wvl,
-                                           xyz_selector)
-            if secant_aim is not None and thru_stop_center(opt_model, rr,
-                                                           stop_idx):
-                return secant_aim
-
-            t_targ.xyz_selector = xyz_selector
-            if osp.conjugate_type() == 'infinite':
-                obliquity_factor = 1 if (tan12:=abs(d0[1]/d0[2])) < 1 else tan12
-                del_t = 0.125 * fod.enp_radius * obliquity_factor
-            else:
-                del_t = 0.125 * d0[1]/d0[2]
-            obj2enp_dist = fod.obj_dist + fod.enp_dist
-            eval_pkg = (rayiter.surface_coordinate_1d, 
-                        (seq_model, stop_idx, t_targ.xyz_selector, pt0, obj2enp_dist, wvl, (not is_wide_angle)), 
-                        (t_targ, del_t)
+            if fov.secant_1st:
+                xyz_selector = 0 if fld.y == 0 and not fld.x == 0 else 1
+                # The secant iteration converges fast and reaches aim points
+                # well away from the paraxial pupil, e.g. many pupil radii out
+                # for the oblique fields of wide angle zooms, where the window
+                # search of find_real_enp runs out of trials. find_real_enp is
+                # the fallback when no ray thru the stop center is found.
+                secant_aim, rr = aim_by_secant(opt_model, stop_idx, fld, wvl,
+                                            xyz_selector)
+                if secant_aim is not None and thru_stop_center(opt_model, rr,
+                                                            stop_idx):
+                    logger.info(
+                        f"fld: ({fov.key[0]}, {fov.key[1]}) {fld.yv:5.1f}:  "
+                        f"  aim_chief_ray.num_raytrace_calls={rt.num_raytrace_calls}"
                         )
-            aim_info, rr = rayiter.find_real_enp(opt_model, stop_idx, fld, wvl, 
-                                                 eval_pkg, check_direction=True)
-            if (secant_aim is not None and
-                    not (aim_info is not None and
-                         thru_stop_center(opt_model, rr, stop_idx))):
-                # No ray goes thru the stop center, e.g. at the edge of the
-                # field the lens covers. The secant result is the ray that
-                # gets closest to it and still makes it thru the system.
-                return secant_aim
 
+                    return secant_aim
+
+                t_targ.xyz_selector = xyz_selector
+                if osp.conjugate_type() == 'infinite':
+                    obliquity_factor = 1 if (tan12:=abs(d0[1]/d0[2])) < 1 else tan12
+                    del_t = 0.125 * fod.enp_radius * obliquity_factor
+                else:
+                    del_t = 0.125 * d0[1]/d0[2]
+                obj2enp_dist = fod.obj_dist + fod.enp_dist
+                eval_pkg = (rayiter.surface_coordinate_1d, 
+                            (seq_model, stop_idx, t_targ.xyz_selector, pt0, obj2enp_dist, wvl, (not is_wide_angle)), 
+                            (t_targ, del_t)
+                            )
+                aim_info, rr = rayiter.find_real_enp(opt_model, stop_idx, fld, wvl, 
+                                                    eval_pkg, check_direction=True)
+                if (secant_aim is not None and
+                        not (aim_info is not None and
+                            thru_stop_center(opt_model, rr, stop_idx))):
+                    # No ray goes thru the stop center, e.g. at the edge of the
+                    # field the lens covers. The secant result is the ray that
+                    # gets closest to it and still makes it thru the system.
+                    aim_info = secant_aim
+            else:
+                if fld.y == 0 and not fld.x == 0:
+                    t_targ.xyz_selector = 0
+                if osp.conjugate_type() == 'infinite':
+                    obliquity_factor = 1 if (tan12:=abs(d0[1]/d0[2])) < 1 else tan12
+                    del_t = 0.125 * fod.enp_radius * obliquity_factor
+                else:
+                    del_t = 0.125 * d0[1]/d0[2]
+                obj2enp_dist = fod.obj_dist + fod.enp_dist
+                eval_pkg = (rayiter.surface_coordinate_1d, 
+                            (seq_model, stop_idx, t_targ.xyz_selector, pt0, obj2enp_dist, wvl, (not is_wide_angle)), 
+                            (t_targ, del_t)
+                            )
+                aim_info, rr = rayiter.find_real_enp(opt_model, stop_idx, fld, wvl, 
+                                                    eval_pkg, check_direction=True)
+
+    logger.info(f"fld: ({fov.key[0]}, {fov.key[1]}) {fld.yv:5.1f}:  "
+                f"  aim_chief_ray.num_raytrace_calls={rt.num_raytrace_calls}"
+                )
     return aim_info
 
 
