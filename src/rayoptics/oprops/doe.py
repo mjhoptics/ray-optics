@@ -155,9 +155,10 @@ class DiffractionGrating:
                                  out_dir[2])
 
         # calculate path difference in wavelengths introduced by grating. 
-        in_sinI = sqrt(1 - in_cosI**2)
+        # at normal incidence, rounding can make a cosine slightly larger than 1
+        in_sinI = sqrt(max(1 - in_cosI**2, 0.0))
         out_cosI = np.dot(out_dir, normal)
-        out_sinI = sqrt(1 - out_cosI**2)
+        out_sinI = sqrt(max(1 - out_cosI**2, 0.0))
         dW = (self._grating_spacing_nm/wvl) * (n_in*in_sinI + refl*n_out*out_sinI)
 
         if self.debug_output:
