@@ -85,6 +85,11 @@ class Interface:
     def profile_cv(self) -> float:
         return 0.0
 
+    @property
+    def paraxial_cv(self) -> float:
+        """Vertex curvature used for paraxial tracing."""
+        return self.profile_cv
+
     def set_optical_power(self, pwr: float, n_before: float, n_after: float):
         pass
 

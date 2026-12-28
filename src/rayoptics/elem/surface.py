@@ -122,12 +122,34 @@ class Surface(interface.Interface):
         self.profile.cv = cv
 
     @property
+    def paraxial_cv(self):
+        """Vertex curvature including the quadratic asphere term."""
+        offset = self._paraxial_cv_offset()
+        return self.profile.cv + offset if offset else self.profile.cv
+
+    @paraxial_cv.setter
+    def paraxial_cv(self, cv):
+        self.profile.cv = cv - self._paraxial_cv_offset()
+
+    def _paraxial_cv_offset(self):
+        profile = self.profile
+        if isinstance(profile, profiles.EvenPolynomial) and len(profile.coefs) > 0:
+            return 2*profile.coefs[0]
+        if (isinstance(profile, profiles.RadialPolynomial)
+                and len(profile.coefs) > 1 and profile.coefs[0] == 0):
+            return 2*profile.coefs[1]
+        return 0.0
+
+    @property
     def optical_power(self):
-        return self.delta_n * self.profile.cv
+        return self.delta_n * self.paraxial_cv
 
     @optical_power.setter
     def optical_power(self, pwr):
-        self.profile.cv = pwr/self.delta_n if self.delta_n != 0.0 else 0.0
+        if self.delta_n != 0.0:
+            self.paraxial_cv = pwr/self.delta_n
+        else:
+            self.profile.cv = 0.0
 
     def set_optical_power(self, pwr, n_before, n_after):
         self.delta_n = n_after - n_before

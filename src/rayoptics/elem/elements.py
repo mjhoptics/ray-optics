@@ -1066,16 +1066,16 @@ class Element(Part):
         return [self.gap]
 
     def get_power(self, nom_wvl='d'):
-        cv1 = self.s1.profile_cv
-        cv2 = self.s2.profile_cv
+        cv1 = self.s1.paraxial_cv
+        cv2 = self.s2.paraxial_cv
         rndx = self.gap.medium.rindex(nom_wvl)
         th = self.gap.thi
         power = (rndx - 1)*(cv1 - cv2 + th*cv1*cv2*(rndx - 1)/rndx)
         return power
 
     def get_bending(self):
-        cv1 = self.s1.profile_cv
-        cv2 = self.s2.profile_cv
+        cv1 = self.s1.paraxial_cv
+        cv2 = self.s2.paraxial_cv
         delta_cv = cv1 - cv2
         bending = 0.
         if delta_cv != 0.0:
@@ -1086,10 +1086,10 @@ class Element(Part):
         power = self.get_power()
         lens = lens_from_power(power=power, bending=bending, th=self.gap.thi,
                                med=self.gap.medium)
-        cv1_new, cv2_new, _ = lens
+        cv1_new, cv2_new, *_ = lens
 
-        self.s1.profile_cv = cv1_new
-        self.s2.profile_cv = cv2_new
+        self.s1.paraxial_cv = cv1_new
+        self.s2.paraxial_cv = cv2_new
 
     def do_flip(self):
         r, t = self.tfrm

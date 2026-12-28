@@ -9,7 +9,12 @@ Created on Wed Oct 18 10:59:29 2017
 
 import unittest
 from pytest import approx
-from rayoptics.elem.profiles import Spherical, EvenPolynomial
+from rayoptics.elem.profiles import Spherical, Conic, EvenPolynomial, RadialPolynomial
+from rayoptics.elem.surface import Surface
+from rayoptics.elem.elements import Element
+from rayoptics.optical.opticalmodel import OpticalModel
+from rayoptics.raytr.opticalspec import PupilSpec, FieldSpec, WvlSpec
+from rayoptics.raytr import trace
 from rayoptics.util.misc_math import normalize
 import numpy as np
 import numpy.testing as npt
@@ -152,6 +157,74 @@ class SphericalProfileTestCase(unittest.TestCase):
         dir_p1s1_truth = -normalize(p1_truth[1] - np.array([0, 0, r1]))
         assert dir_p1s1.all() == dir_p1s1_truth.all()
         npt.assert_allclose(dir_p1s1, dir_p1s1_truth, rtol=1e-14)
+
+
+class FirstOrderAsphereTestCase(unittest.TestCase):
+    def test_curvature_and_power(self):
+        for profile_type in (EvenPolynomial, RadialPolynomial):
+            for a2 in (-2.0, -0.002, 0.0, 0.002, 2.0):
+                with self.subTest(profile=profile_type.__name__, a2=a2):
+                    coefs = [a2, 0.03] if profile_type is EvenPolynomial else [0., a2, 0.03]
+                    profile = profile_type(c=0.02, coefs=coefs)
+                    surface = Surface(profile=profile, delta_n=0.5)
+                    effective_cv = 0.02 + 2*a2
+                    assert surface.profile_cv == approx(0.02)
+                    assert surface.paraxial_cv == approx(effective_cv)
+                    assert surface.optical_power == approx(0.5*effective_cv)
+                    surface.set_optical_power(0.03, 1.0, 1.5)
+                    assert surface.optical_power == approx(0.03)
+                    assert profile.cv == approx(0.06 - 2*a2)
+                    assert profile.get_by_order(2) == approx(a2)
+                    profile.set_by_order(2, a2 + 0.001)
+                    assert surface.paraxial_cv == approx(profile.cv + 2*(a2 + 0.001))
+
+        for profile in (Spherical(c=0.02), Conic(c=0.02),
+                        EvenPolynomial(c=0.02, coefs=[]),
+                        RadialPolynomial(c=0.02, coefs=[0.0])):
+            surface = Surface(profile=profile, delta_n=0.5)
+            assert surface.paraxial_cv == approx(0.02)
+            assert surface.optical_power == approx(0.01)
+
+        radial = RadialPolynomial(c=0.02, coefs=[0.01, 0.002])
+        assert Surface(profile=radial).paraxial_cv == approx(0.02)
+        zero_delta = Surface(profile=EvenPolynomial(c=0.02, coefs=[0.002]))
+        zero_delta.optical_power = 0.03
+        assert zero_delta.profile.cv == 0.0
+
+    def test_first_order_and_near_axis_ray(self):
+        for profile_type in (EvenPolynomial, RadialPolynomial):
+            for a2 in (-0.002, 0.0, 0.002):
+                with self.subTest(profile=profile_type.__name__, a2=a2):
+                    opm = OpticalModel()
+                    sm, osp = opm['seq_model'], opm['optical_spec']
+                    osp['pupil'] = PupilSpec(osp, key=['object', 'epd'], value=1.0)
+                    osp['fov'] = FieldSpec(osp, key=['object', 'angle'], value=1.0, flds=[0., 1.])
+                    osp['wvls'] = WvlSpec([(550.0, 1.0)], ref_wl=0)
+                    opm.radius_mode = True
+                    sm.gaps[0].thi = 10.0
+                    sm.add_surface([50.0, 2.0, 1.5])
+                    sm.set_stop()
+                    coefs = [a2] if profile_type is EvenPolynomial else [0., a2]
+                    sm.ifcs[1].profile = profile_type(r=50.0, coefs=coefs)
+                    sm.add_surface([0.0, 50.0])
+                    opm.update_model()
+
+                    parax = opm['analysis_results']['parax_data']
+                    expected_efl = 1/(0.5*(0.02 + 2*a2))
+                    assert parax.fod.efl == approx(expected_efl)
+                    assert parax.fod.bfl == approx(expected_efl - 2/1.5)
+                    y, u, incidence = parax.ax_ray[1]
+                    assert incidence == approx(u + y*(0.02 + 2*a2))
+                    element = Element(sg_def=(sm.ifcs[1], sm.ifcs[2], sm.gaps[1]))
+                    assert element.get_power() == approx(1/expected_efl)
+                    ray, _, _ = trace.trace(sm, np.array([0., 0.01, 0.]),
+                                            np.array([0., 0., 1.]), 550.0)
+                    assert -0.01/ray[2][1][1] == approx(expected_efl, rel=2e-6)
+                    assert element.get_bending() == approx(1.0)
+                    element.set_bending(-1.0)
+                    assert element.get_bending() == approx(-1.0)
+                    assert element.get_power() == approx(1/expected_efl)
+                    assert sm.ifcs[1].profile.get_by_order(2) == approx(a2)
 
 
 if __name__ == '__main__':
