@@ -8,6 +8,8 @@
 .. codeauthor: Michael J. Hayford
 """
 
+import logging
+
 import numpy as np
 from numpy.linalg import norm
 from math import sqrt, copysign
@@ -15,6 +17,12 @@ from math import sqrt, copysign
 import rayoptics.optical.model_constants as mc
 from .traceerror import (TraceMissedSurfaceError, TraceTIRError,
                          TraceRayBlockedError, TraceEvanescentRayError)
+
+logger = logging.getLogger(__name__)
+
+# diagnostic counter for logging cost of an iteration in number of rays traced.
+num_raytrace_calls: int = 0
+
 
 def bend(d_in, normal, n_in, n_out):
     """ refract incoming direction, d_in, about normal """
@@ -113,6 +121,9 @@ def trace_raw(path, pt0, dir0, wvl, eps=1.0e-12, check_apertures=False,
           optical axis
         - **wvl** - wavelength (in nm) that the ray was traced in
     """
+    global num_raytrace_calls
+    num_raytrace_calls += 1
+
     ray = []
 
     first_surf = kwargs.get('first_surf', 0)

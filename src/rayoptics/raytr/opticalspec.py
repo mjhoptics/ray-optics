@@ -737,6 +737,10 @@ class FieldSpec:
 
         self.is_wide_angle = is_wide_angle
 
+        # experimental feature to control whether secant method is used first 
+        # for aiming chief ray for non-wide angle cases
+        self.secant_1st: bool = True
+
         if do_init:
             flds = flds if flds is not None else [0., 1.]
             self.set_from_list(flds)
@@ -780,7 +784,8 @@ class FieldSpec:
             o_str += fld.listobj_str(format=fmtstr)
 
         o_str += (f"is_relative={self.is_relative}, "
-                  f"is_wide_angle={self.is_wide_angle}\n")
+                  f"is_wide_angle={self.is_wide_angle}\n"
+                  f"secant_1st={self.secant_1st}\n")
         
         return o_str
 
