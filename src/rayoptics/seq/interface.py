@@ -86,9 +86,22 @@ class Interface:
         return 0.0
 
     @property
+    def phase_power(self) -> float:
+        phase = getattr(self, 'phase_element', None)
+        return getattr(phase, 'paraxial_power', 0.0)
+
+    @property
     def paraxial_cv(self) -> float:
-        """Vertex curvature used for paraxial tracing."""
-        return self.profile_cv
+        """Equivalent vertex curvature at the reference wavelength."""
+        profile = getattr(self, 'profile', None)
+        cv = profile.profile_cv() if profile is not None else self.profile_cv
+        if self.delta_n:
+            cv += self.phase_power/self.delta_n
+        return cv
+
+    @paraxial_cv.setter
+    def paraxial_cv(self, cv):
+        self.profile_cv += cv - self.paraxial_cv
 
     def set_optical_power(self, pwr: float, n_before: float, n_after: float):
         pass

@@ -748,7 +748,13 @@ class ParaxialModel():
                 slp_after = ax_ray[i][mc.slp]
                 gap.thi = n_after*infinity_guard(sys[i][mc.tau])
 
-                ifc.set_optical_power(sys[i][mc.pwr], n_before, n_after)
+                # A fixed phase plate can carry power without an index step.
+                # Preserve its profile when round-tripping an unchanged plate.
+                fixed_phase = (n_after == n_before and ifc.delta_n == 0
+                               and ifc.phase_power != 0
+                               and sys[i][mc.pwr] == ifc.phase_power)
+                if not fixed_phase:
+                    ifc.set_optical_power(sys[i][mc.pwr], n_before, n_after)
                 ifc.from_first_order(slp_before, slp_after, ax_ray[i][mc.ht])
 
                 n_before = n_after

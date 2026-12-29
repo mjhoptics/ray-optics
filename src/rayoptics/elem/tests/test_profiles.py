@@ -160,6 +160,49 @@ class SphericalProfileTestCase(unittest.TestCase):
 
 
 class FirstOrderAsphereTestCase(unittest.TestCase):
+    def test_profile_and_phase_power(self):
+        from types import SimpleNamespace
+        from rayoptics.oprops.doe import DiffractiveElement, radial_phase_fct
+        from rayoptics.optical import model_constants as mc
+
+        phase = DiffractiveElement(coefficients=[0.001, 0.02], order=2,
+                                   phase_fct=radial_phase_fct)
+        profile = EvenPolynomial(c=0.02, coefs=[0.002])
+        s = Surface(profile=profile, delta_n=0.5, phase_element=phase)
+        assert s.profile_cv == approx(0.02)
+        assert s.paraxial_cv == approx(0.016)
+        assert s.optical_power == approx(0.008)
+        assert profile.profile_cv() == approx(0.024)
+        path = [(s, None, None, 1.5, 1)]
+        design = OpticalModel()['parax_model']
+        system = design.seq_path_to_paraxial_lens(path)
+        assert system[0][mc.pwr] == approx(0.008)
+        s.set_optical_power(0.01, 1.0, 1.5)
+        assert s.optical_power == approx(0.01)
+        assert profile.get_by_order(2) == approx(0.002)
+        assert phase.coefficients == [0.001, 0.02]
+
+        # A phase plate still has power when the index step is zero.
+        plate = Surface(profile=Spherical(), delta_n=0., phase_element=phase)
+        y = 1.e-5
+        direction, _ = phase.phase(np.array([0., y, 0.]),
+                                   np.array([0., 0., 1.]),
+                                   np.array([0., 0., 1.]),
+                                   (1, phase.ref_wl, 1., 1., 'transmit'))
+        assert plate.optical_power == approx(-direction[1]/y)
+        plate.profile.cv = 0.015
+        gap = SimpleNamespace(thi=2.0)
+        path = [(plate, gap, None, 1.0, 1)]
+        design.sys = design.seq_path_to_paraxial_lens(path)
+        design.seq_model = SimpleNamespace(path=lambda: iter(path))
+        design.ax = [[1., 0.]]
+        design.paraxial_lens_to_seq_model()
+        assert plate.profile.cv == approx(0.015)
+        phase.order = -1
+        assert plate.optical_power == approx(0.002)
+        phase.coefficients = []
+        assert plate.optical_power == 0.
+
     def test_curvature_and_power(self):
         for profile_type in (EvenPolynomial, RadialPolynomial):
             for a2 in (-2.0, -0.002, 0.0, 0.002, 2.0):
