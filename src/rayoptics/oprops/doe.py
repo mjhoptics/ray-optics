@@ -269,6 +269,14 @@ class DiffractiveElement:
         o_str += f"ref wl: {self.ref_wl}nm  order: {self.order}\n"
         return o_str
 
+    @property
+    def paraxial_power(self):
+        """Power at the reference wavelength for a radial phase polynomial."""
+        if self.phase_fct is radial_phase_fct and len(self.coefficients):
+            # The phase gradient adds to the slope, positive power subtracts.
+            return -2*self.order*self.coefficients[0]
+        return 0.0
+
     def phase(self, pt: Vec3d, in_dir: Dir3d, srf_nrml: Dir3d, 
               ifc_cntxt) -> tuple[Dir3d, float]:
         """Returns a diffracted ray and phase increment.

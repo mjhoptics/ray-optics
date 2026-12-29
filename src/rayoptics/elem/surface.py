@@ -123,11 +123,16 @@ class Surface(interface.Interface):
 
     @property
     def optical_power(self):
-        return self.delta_n * self.profile.cv
+        if self.delta_n == 0.0:
+            return self.phase_power
+        return self.delta_n * self.paraxial_cv
 
     @optical_power.setter
     def optical_power(self, pwr):
-        self.profile.cv = pwr/self.delta_n if self.delta_n != 0.0 else 0.0
+        if self.delta_n != 0.0:
+            self.paraxial_cv = pwr/self.delta_n
+        else:
+            self.profile.cv = 0.0
 
     def set_optical_power(self, pwr, n_before, n_after):
         self.delta_n = n_after - n_before

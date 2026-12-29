@@ -48,6 +48,10 @@ def intersect_parabola(cv, p, d, z_dir=1.0):
 class SurfaceProfile:
     """Base class for surface profiles. """
 
+    def profile_cv(self):
+        """Vertex curvature of the sag, including quadratic terms."""
+        return self.cv
+
     def __repr__(self):
         return "{!s}()".format(type(self).__name__)
 
@@ -766,6 +770,11 @@ class EvenPolynomial(SurfaceProfile):
     def ec(self, ec):
         self.cc = ec - 1.0
 
+    def profile_cv(self):
+        if len(self.coefs) > 0:
+            return self.cv + 2*self.get_by_order(2)
+        return self.cv
+
     def get_by_order(self, order: int) -> float:
         """ Access to coefficients via polynomial order """
         return self.coefs[order//2 - 1]
@@ -986,6 +995,11 @@ class RadialPolynomial(SurfaceProfile):
         except IndexError:
             self.coefs = resize_list(self.coefs, exp, null_item=0.0)
             self.coefs[exp] = value
+
+    def profile_cv(self):
+        if len(self.coefs) > 1 and self.get_by_order(1) == 0:
+            return self.cv + 2*self.get_by_order(2)
+        return self.cv
 
     def get_by_order(self, order: int) -> float:
         """ Access to coefficients via polynomial order """

@@ -150,7 +150,7 @@ def paraxial_trace(path, start, start_yu, start_yu_bar):
         b4_yui = [obj_ht, start_yu[mc.slp]]
         b4_yui_bar = [obj_htb, start_yu_bar[mc.slp]]
 
-    cv = b4_ifc.profile_cv
+    cv = b4_ifc.paraxial_cv
     # calculate angle of incidence (aoi)
     aoi = b4_yui[mc.slp] + b4_yui[mc.ht] * cv
     aoi_bar = b4_yui_bar[mc.slp] + b4_yui_bar[mc.ht] * cv
@@ -193,7 +193,7 @@ def paraxial_trace(path, start, start_yu, start_yu_bar):
                 z_dir_before = z_dir_after
     
             # calculate angle of incidence (aoi)
-            cv = ifc.profile_cv
+            cv = ifc.paraxial_cv
             aoi = cur_slp + cur_ht * cv
             aoi_bar = cur_slpb + cur_htb * cv
 
