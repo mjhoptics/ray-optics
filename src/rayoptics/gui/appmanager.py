@@ -27,9 +27,9 @@ class ModelInfo(NamedTuple):
             ``model`` is required; ``fct``, ``args`` and ``kwargs`` are optional
     """
     model: object
-    fct: object
-    args: tuple
-    kwargs: dict
+    fct: object = None
+    args: tuple = ()
+    kwargs: dict = {}
 
 
 class AppManager:
