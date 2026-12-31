@@ -12,6 +12,7 @@ import numpy as np
 from numpy.linalg import norm
 from math import sqrt, copysign
 
+from rayoptics.util.misc_math import is_kinda_big
 import rayoptics.optical.model_constants as mc
 from .traceerror import (TraceMissedSurfaceError, TraceTIRError,
                          TraceRayBlockedError, TraceEvanescentRayError)
@@ -170,8 +171,12 @@ def trace_raw(path, pt0, dir0, wvl, eps=1.0e-12, check_apertures=False,
             rt, t = tfrm_from_before
             b4_pt, b4_dir = rt.dot(before_pt - t), rt.dot(before_dir)
 
+            dst_b4 = 0
+            pp_pt_before = b4_pt
             pp_dst = -b4_pt.dot(b4_dir)
-            pp_pt_before = b4_pt + pp_dst*b4_dir
+            if is_kinda_big(pp_dst):
+                dst_b4 += pp_dst
+                pp_pt_before += pp_dst*b4_dir
 
             ifc = after[mc.Intfc]
             interact_mode = ifc.interact_mode
@@ -179,8 +184,8 @@ def trace_raw(path, pt0, dir0, wvl, eps=1.0e-12, check_apertures=False,
 
             # intersect ray with profile
             pp_dst_intrsct, inc_pt = ifc.intersect(pp_pt_before, b4_dir,
-                                                    eps=eps, z_dir=z_dir_before)
-            dst_b4 = pp_dst + pp_dst_intrsct
+                                                   eps=eps, z_dir=z_dir_before)
+            dst_b4 += pp_dst_intrsct
             
             if b4_interact_mode == 'phantom' and filter_out_phantoms:
                 # if a phantom interface, don't add intersection point
