@@ -142,6 +142,10 @@ def calc_4th_order_aspheric_term(p):
         cv = p.cv
         cc = p.cc
         G = cc*cv**3/8.0 + p.get_by_order(4)
+    elif type(p).__name__ == 'RadialPolynomial':
+        G = p.cc*p.cv**3/8.0
+        if len(p.coefs) >= 4:
+            G += p.get_by_order(4)
 
     return G
 
