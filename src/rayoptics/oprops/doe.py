@@ -56,6 +56,9 @@ def radial_phase_fct(pt, coefficients):
 
 class DiffractionGrating:
     """ Linear (ruled) diffraction grating.
+
+    The grating frequency is measured along ``grating_normal``. On a curved
+    surface, the phase gradient is projected onto the surface.
     
     The phase calculation is patterned after Ludwig, 
     `Generalized grating ray-tracing equations <https://doi.org/10.1364/JOSA.63.001105>`_.
@@ -133,6 +136,10 @@ class DiffractionGrating:
 
         mu = n_in / n_out
         T = refl*(wvl * self.order)/(self._grating_spacing_nm * n_out)
+        # Project the unit grating normal onto the surface: a ruled grating has
+        # equally spaced grooves along the direction of grating_normal.
+        g = normalize(np.asarray(self.grating_normal, dtype=float))
+        T *= np.linalg.norm(np.cross(g, normal))
 
         in_cosI = np.dot(in_dir, normal)
         V = mu * in_cosI
