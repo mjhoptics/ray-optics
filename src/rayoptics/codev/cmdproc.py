@@ -81,7 +81,6 @@ def read_lens(filename, **kwargs) -> tuple["OpticalModel", tuple[dict, dict]]:
             logger.info('Line %d: Command %s not supported', i+1, c[0])
 
     post_process_input(opt_model, filename, **kwargs)
-    _glass_handler.save_replacements()
     _track_contents.update(_glass_handler.track_contents)
 
     if kwargs.get('do_update', True):

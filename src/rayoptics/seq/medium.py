@@ -192,35 +192,15 @@ class GlassHandlerBase():
         self.track_contents = defaultdict(int)
         self.filename = None
         if filename:
-            self.filename = filename.with_suffix('.smx')
-            self.glasses_not_found = self.load_replacements(self.filename)
+            filename_smx = filename.with_suffix('.smx')
+            if filename_smx.exists():
+                msg = ".smx file no longer supported. " \
+                      f"File {filename_smx.name} ignored."
+                logger.info(msg)
+                print(msg)
         self.no_replacements = not self.glasses_not_found
         self.custom_glass_registry = {key[0]: (key[1], value) 
                                       for key, value in gfact._custom_glass_registry.items()}
-
-    def load_replacements(self, filename):
-        glasses_not_found = defaultdict(int)
-        if filename.exists():
-            with filename.open('r') as file:
-                glasses_not_found = json.load(file)
-            for name, val in glasses_not_found.items():
-                if len(val) == 2:  # call create_glass with name and catalog
-                    gn, gc = val
-                    mat = gfact.create_glass(gn, gc)
-                else:  # eval code to create a new glass instance
-                    mat = eval(val)
-                gfact.register_glass(mat)
-        return glasses_not_found
-
-    def save_replacements(self):
-        """If unfound glasses, write smx template file. """
-        if self.track_contents['glass not found'] > 0:
-            if self.glasses_not_found and self.filename:
-                fname = self.filename.name.rsplit('.', 1)[0]
-                fname += '_tmpl.smx'
-                self.filename = self.filename.with_name(fname)
-                with self.filename.open('w') as file:
-                    json.dump(self.glasses_not_found, file)
 
     def find_glass(self, name, catalog, always=True) -> om.OpticalMedium|None:
         """ find `name` glass or a substitute or, if always is True, n=1.5 
@@ -243,15 +223,23 @@ class GlassHandlerBase():
             inpt_gn_decode = og_util.decode_glass_name(name)
             # build an uppercase version for comparisons
             inpt_group_num = inpt_gn_decode.group_num
-            glist = set()
-            for glib in og_glass_libs:
-                for gc in og_glass_libs[glib]:
-                    for gn in og_glass_libs[glib][gc].keys():
-                        gn_decode = og_util.decode_glass_name(gn)
-                        group_num = gn_decode.group_num
-                        if inpt_group_num == group_num:
-                            glist.add((gn_decode, gn, gc, glib))
-            medium = self.find_substitute_glass(name, glist)
+            if inpt_group_num is None:
+                try:
+                    medium = gfact.create_glass(name)
+                except glasserror.GlassNotFoundError:
+                    medium = None
+                    pass
+            else:
+                glist = set()
+                for glib in og_glass_libs:
+                    for gc in og_glass_libs[glib]:
+                        for gn in og_glass_libs[glib][gc].keys():
+                            gn_decode = og_util.decode_glass_name(gn)
+                            if gn_decode is not None:
+                                group_num = gn_decode.group_num
+                                if inpt_group_num == group_num:
+                                    glist.add((gn_decode, gn, gc, glib))
+                medium = self.find_substitute_glass(name, glist)
             if medium is not None:
                 self.track_contents['glass substituted'] += 1
                 return medium
@@ -262,8 +250,6 @@ class GlassHandlerBase():
                 if len(val) == 2:  # call create_glass with name and catalog
                     gn, gc = val
                     medium = gfact.create_glass(gn, gc)
-                else:  # eval code to create a new glass instance
-                    medium = eval(self.glasses_not_found[name])
                 gfact.register_glass(medium)
             else:
                 medium = None
@@ -304,7 +290,7 @@ class GlassHandlerBase():
             else:
                 gn_decode, gn, gc, glib = subs_glasses[0]
             medium = gfact.create_glass(gn, gc)
-            self.glasses_not_found[name] = gn, gc
+            self.glasses_not_found[name] = gn, gc, glib
             return medium
         else:
             return None

@@ -188,7 +188,6 @@ def read_lens(filename, inpt, **kwargs) -> tuple["OpticalModel",
         process_line(opt_model, line, i+1)
 
     post_process_input(opt_model, filename, **kwargs)
-    _glass_handler.save_replacements()
     _track_contents.update(_glass_handler.track_contents)
 
     if kwargs.get('do_update', True):
